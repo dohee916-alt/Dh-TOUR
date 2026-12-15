@@ -640,8 +640,17 @@ for(let k=0;k<8;k++){const sx=x+41+k*142;for(const sy of [16,968]){
 g.beginPath();g.roundRect(sx,sy,76,58,10);g.fillStyle='#252522';g.fill();g.lineWidth=1;g.strokeStyle='#59564c';g.stroke();
 g.beginPath();g.roundRect(sx+2,sy+2,72,54,8);g.strokeStyle='#302f29';g.lineWidth=.65;g.stroke();
 }}
-g.fillStyle='#090909';g.fillRect(px-2,160,PHOTO_W+4,PHOTO_H+4);const img=stripCache.get(frame)?.image;if(img){g.drawImage(img,px,162,PHOTO_W,PHOTO_H);g.save();g.strokeStyle='#16110d';g.globalAlpha=.4;g.lineWidth=2;g.strokeRect(px+1,163,PHOTO_W-2,PHOTO_H-2);g.restore()}
-g.save();g.strokeStyle='#8b7961';g.globalAlpha=.19;g.lineWidth=1;g.strokeRect(px-2,160,PHOTO_W+4,PHOTO_H+4);g.restore();
+g.fillStyle='#090909';g.beginPath();g.roundRect(px-2,160,PHOTO_W+4,PHOTO_H+4,9);g.fill();
+const img=stripCache.get(frame)?.image;if(img){
+g.save();g.beginPath();g.roundRect(px,162,PHOTO_W,PHOTO_H,7);g.clip();g.drawImage(img,px,162,PHOTO_W,PHOTO_H);
+// Subtle film aperture falloff confined to the outer 3% of each photo.
+const horizontal=g.createLinearGradient(px,0,px+PHOTO_W,0);
+horizontal.addColorStop(0,'rgba(0,0,0,.19)');horizontal.addColorStop(.012,'rgba(0,0,0,.065)');horizontal.addColorStop(.03,'rgba(0,0,0,0)');horizontal.addColorStop(.97,'rgba(0,0,0,0)');horizontal.addColorStop(.988,'rgba(0,0,0,.065)');horizontal.addColorStop(1,'rgba(0,0,0,.19)');
+g.fillStyle=horizontal;g.fillRect(px,162,PHOTO_W,PHOTO_H);
+const vertical=g.createLinearGradient(0,162,0,162+PHOTO_H);
+vertical.addColorStop(0,'rgba(0,0,0,.19)');vertical.addColorStop(.012,'rgba(0,0,0,.065)');vertical.addColorStop(.03,'rgba(0,0,0,0)');vertical.addColorStop(.97,'rgba(0,0,0,0)');vertical.addColorStop(.988,'rgba(0,0,0,.065)');vertical.addColorStop(1,'rgba(0,0,0,.19)');
+g.fillStyle=vertical;g.fillRect(px,162,PHOTO_W,PHOTO_H);g.restore();}
+g.save();g.strokeStyle='#8b7961';g.globalAlpha=.16;g.lineWidth=1;g.beginPath();g.roundRect(px-2,160,PHOTO_W+4,PHOTO_H+4,9);g.stroke();g.restore();
 if(archiveFrames.length){
 g.fillStyle='#d7a07c';g.font='24px monospace';g.textBaseline='middle';g.textAlign='left';
 g.fillText('35MM',x+44,113);g.fillText(num+'A',x+220,113);
