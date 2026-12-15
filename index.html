@@ -532,9 +532,9 @@ let p=2;while(p+4<=v.byteLength){if(v.getUint8(p++)!==255)break;let marker=v.get
 if(marker===0xe1&&len>=16&&v.getUint32(p+2)===0x45786966&&v.getUint16(p+6)===0){const t=p+8,end=p+len,le=v.getUint16(t)===0x4949;if(!le&&v.getUint16(t)!==0x4d4d){p+=len;continue}const u16=o=>v.getUint16(o,le),u32=o=>v.getUint32(o,le);
 const entries=o=>{const q=t+o;if(q<t||q+2>end)return [];const n=u16(q),out=[];for(let j=0;j<n&&q+2+j*12+12<=end;j++){const e=q+2+j*12;out.push({tag:u16(e),type:u16(e+2),count:u32(e+4),value:u32(e+8),at:e+8})}return out};
 const primary=entries(u32(t+4)),ptr=primary.find(e=>e.tag===0x8769),exif=ptr?entries(ptr.value):[];const date=exif.find(e=>e.tag===0x9003)||exif.find(e=>e.tag===0x9004);
-if(date&&date.type===2&&date.count>=10&&date.count<=64){const q=date.count<=4?date.at:t+date.value;if(q>=t&&q+date.count<=end){let str='';for(let j=0;j<date.count;j++)str+=String.fromCharCode(v.getUint8(q+j));const m=str.match(/^(\d{4}):(\d{2}):(\d{2})/);if(m&&Number(m[2])>=1&&Number(m[2])<=12&&Number(m[3])>=1&&Number(m[3])<=31)return m[1]+'.'+m[2]+'.'+m[3]}}
+if(date&&date.type===2&&date.count>=10&&date.count<=64){const q=date.count<=4?date.at:t+date.value;if(q>=t&&q+date.count<=end){let str='';for(let j=0;j<date.count;j++)str+=String.fromCharCode(v.getUint8(q+j));const m=str.match(/^(\d{4}):(\d{2}):(\d{2})(?:\s+(\d{2}):(\d{2}):(\d{2}))?/);if(m&&Number(m[2])>=1&&Number(m[2])<=12&&Number(m[3])>=1&&Number(m[3])<=31)return m[1]+'.'+m[2]+'.'+m[3]+(m[4]&&Number(m[4])<24&&Number(m[5])<60?'  '+m[4]+':'+m[5]:'')}}
 }p+=len} }catch(e){console.warn('Photo EXIF unavailable',e)}return null}
-function filmDate(record){if(record?.capturedDate)return record.capturedDate;if(!record?.addedAt)return '';const d=new Date(record.addedAt);if(!Number.isFinite(d.getTime()))return '';return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0')}
+function filmDate(record){if(record?.capturedDate)return record.capturedDate;if(!record?.addedAt)return '';const d=new Date(record.addedAt);if(!Number.isFinite(d.getTime()))return '';return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0')+'  '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 async function putArchivePhotos(records){const db=await archiveDb();return new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');const store=tx.objectStore('photos');for(const rec of records)store.add(rec);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('저장 실패'))})}
 async function getArchivePhotos(){const db=await archiveDb();return new Promise((resolve,reject)=>{const req=db.transaction('photos','readonly').objectStore('photos').getAll();req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 
@@ -574,7 +574,7 @@ for(const evt of ['pointerup','pointercancel','lostpointercapture'])cropStage.ad
 cropStage.addEventListener('wheel',e=>{if(!cropState)return;e.preventDefault();if(e.shiftKey){const total=cropState.turn+cropState.fine-e.deltaY*.04;cropState.turn=Math.round(total/90)*90;cropState.fine=total-cropState.turn;cropDraw()}else setCropZoom(cropState.zoom*Math.exp(-e.deltaY*.0015))},{passive:false});
 function cancelCrop(){if(cropApply.disabled)return;cropSession++;finishCropQueue()}
 cropCancel.addEventListener('click',cancelCrop);cropDialog.addEventListener('cancel',e=>{e.preventDefault();cancelCrop()});
-cropApply.addEventListener('click',async()=>{if(!cropState||cropApply.disabled)return;cropApply.disabled=true;cropCancel.disabled=true;const st=cropState;try{cropDraw();const blob=await new Promise((resolve,reject)=>cropCanvas.toBlob(b=>b?resolve(b):reject(Error('변환 실패')),'image/jpeg',.92));const record={eventId:archiveTarget,blob,original:st.item.record?.original||st.item.file,crop:{x:st.x,y:st.y,zoom:st.zoom,turn:st.turn,fine:st.fine,ratio:'5:4'},capturedDate:st.item.record?.capturedDate||await originalCaptureDate(st.item.record?.original||st.item.file),addedAt:st.item.record?.addedAt||Date.now(),name:st.item.record?.name||st.item.file.name||'photo.jpg'};if(st.item.record){record.id=st.item.record.id;await changePhoto(record)}else await putArchivePhotos([record]);cropQueue.shift();releaseCrop();startNextCrop()}catch(e){cropMessage('저장하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요.')}finally{cropApply.disabled=false;cropCancel.disabled=false}});
+cropApply.addEventListener('click',async()=>{if(!cropState||cropApply.disabled)return;cropApply.disabled=true;cropCancel.disabled=true;const st=cropState;try{cropDraw();const blob=await new Promise((resolve,reject)=>cropCanvas.toBlob(b=>b?resolve(b):reject(Error('변환 실패')),'image/jpeg',.92));const record={eventId:archiveTarget,blob,original:st.item.record?.original||st.item.file,crop:{x:st.x,y:st.y,zoom:st.zoom,turn:st.turn,fine:st.fine,ratio:'5:4'},capturedDate:await originalCaptureDate(st.item.record?.original||st.item.file)||st.item.record?.capturedDate,addedAt:st.item.record?.addedAt||Date.now(),name:st.item.record?.name||st.item.file.name||'photo.jpg'};if(st.item.record){record.id=st.item.record.id;await changePhoto(record)}else await putArchivePhotos([record]);cropQueue.shift();releaseCrop();startNextCrop()}catch(e){cropMessage('저장하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요.')}finally{cropApply.disabled=false;cropCancel.disabled=false}});
 async function refreshEventPhotoLinks(){try{const records=await getArchivePhotos();const counts=new Map();for(const p of records)counts.set(p.eventId,(counts.get(p.eventId)||0)+1);for(const el of view.querySelectorAll('[data-event-id]')){const id=el.dataset.eventId,n=counts.get(id)||0;let b=el.querySelector('[data-archive-add]');if(!n&&!done[id]){b?.remove();continue}if(!b){b=document.createElement('button');b.type='button';b.className='map archive-add';b.dataset.archiveAdd=id;el.querySelector('h4').parentElement.appendChild(b)}b.textContent=n?'사진 '+n+'장 · 추가':'사진 추가'}}catch(e){/* Checking remains usable if storage is restricted. */}}
 const filmSeek=document.getElementById('filmSeek'),filmPlay=document.getElementById('filmPlay');
 function filmSetPlaying(playing){archivePlaying=playing;filmPlay.setAttribute('aria-label',playing?'일시정지':'재생');filmPlay.innerHTML=playing?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 11 7-11 7Z"/></svg>'}
@@ -594,7 +594,7 @@ function filmCover(ctx,img,x,y,w,h){if(!img)return;const z=Math.max(w/img.natura
    Render once per photo, then reuse the same pixels for playback and video export. */
 function filmGrade(ctx,w,h){
 const image=ctx.getImageData(0,0,w,h),d=image.data,clamp=x=>Math.max(0,Math.min(1,x)),smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
-const curve=x=>{x=clamp(x);return .028+.937*(x*x*(3-2*x)*.42+x*.58)};
+const curve=x=>{x=clamp(x);return .045+.89*(x*x*(3-2*x)*.17+x*.83)};
 const mw=Math.max(1,Math.ceil(w/4)),mh=Math.max(1,Math.ceil(h/4));
 const light=document.createElement('canvas');light.width=mw;light.height=mh;const lc=light.getContext('2d',{willReadFrequently:true});
 lc.drawImage(ctx.canvas,0,0,mw,mh);const mask=lc.getImageData(0,0,mw,mh),m=mask.data;
@@ -609,14 +609,14 @@ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
 const i=(y*w+x)*4;let r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255;const lum=.2126*r+.7152*g+.0722*b;
 const shadow=1-smooth(.08,.58,lum),high=smooth(.40,.94,lum);
 const blue=smooth(.015,.25,b-r),green=smooth(.025,.25,g-Math.max(r,b)),skin=smooth(.02,.22,r-b)*(1-smooth(.02,.15,Math.abs(r-g)-.20));
-const sat=.94+.065*blue-.085*green+.025*skin;
+const sat=.87+.09*blue-.11*green+.045*skin;
 r=curve(lum+(r-lum)*sat)+.018*high-.008*shadow;
 g=curve(lum+(g-lum)*sat)+.009*high+.005*shadow;
 b=curve(lum+(b-lum)*sat)-.022*high+.013*shadow;
-const bloom=sample(glow,x,y)*.035*(1-lum);const halation=Math.max(0,sample(halo,x,y)-smooth(.65,.98,lum))*.075;
+const bloom=sample(glow,x,y)*.06*(1-lum);const halation=Math.max(0,sample(halo,x,y)-smooth(.65,.98,lum))*.095;
 r+=bloom+halation;g+=bloom*.89+halation*.32;b+=bloom*.75+halation*.09;
 const dx=(x-w*.5)/(w*.5),dy=(y-h*.5)/(h*.5),falloff=1-.055*smooth(.45,1.65,dx*dx+dy*dy);
-const grain=(random()+random()+random()-1.5)*(.019+.025*Math.sin(Math.PI*lum))*(1-.5*high);
+const grain=(random()+random()+random()-1.5)*(.029+.043*Math.sin(Math.PI*lum))*(1-.5*high);
 d[i]=255*clamp(r*falloff+grain);d[i+1]=255*clamp(g*falloff+grain*.94);d[i+2]=255*clamp(b*falloff+grain*.88);
 }
 ctx.putImageData(image,0,0);
@@ -632,20 +632,20 @@ const base=w/2-pos*STRIP_PITCH+offset,first=Math.floor(pos)-2,last=Math.ceil(pos
 for(let i=first;i<=last;i++){
 const x=base+i*STRIP_PITCH-STRIP_PITCH/2;if(x>w||x+STRIP_PITCH<0)continue;
 const frame=stripMod(i),num=String(frame+1).padStart(2,'0'),px=x+30;
-const edge=g.createLinearGradient(0,0,0,h);edge.addColorStop(0,'#181916');edge.addColorStop(.15,'#100f0e');edge.addColorStop(.85,'#100f0e');edge.addColorStop(1,'#191815');g.fillStyle=edge;g.fillRect(x,0,STRIP_PITCH,h);
+const edge=g.createLinearGradient(0,0,0,h);edge.addColorStop(0,'#1b1915');edge.addColorStop(.15,'#100e0c');edge.addColorStop(.85,'#100e0c');edge.addColorStop(1,'#1a1713');g.fillStyle=edge;g.fillRect(x,0,STRIP_PITCH,h);
 for(let k=0;k<8;k++){const sx=x+41+k*142;for(const sy of [16,968]){
-g.beginPath();g.roundRect(sx,sy,76,58,10);g.fillStyle='#292929';g.fill();g.lineWidth=1.5;g.strokeStyle='#73736a';g.stroke();
-g.beginPath();g.roundRect(sx+2,sy+2,72,54,8);g.strokeStyle='#343b35';g.lineWidth=1;g.stroke();
+g.beginPath();g.roundRect(sx,sy,76,58,10);g.fillStyle='#252522';g.fill();g.lineWidth=1;g.strokeStyle='#59564c';g.stroke();
+g.beginPath();g.roundRect(sx+2,sy+2,72,54,8);g.strokeStyle='#302f29';g.lineWidth=.65;g.stroke();
 }}
-g.fillStyle='#090909';g.fillRect(px-2,160,PHOTO_W+4,PHOTO_H+4);const img=stripCache.get(frame)?.image;if(img)g.drawImage(img,px,162,PHOTO_W,PHOTO_H);
+g.fillStyle='#090909';g.fillRect(px-2,160,PHOTO_W+4,PHOTO_H+4);const img=stripCache.get(frame)?.image;if(img){g.drawImage(img,px,162,PHOTO_W,PHOTO_H);g.save();g.strokeStyle='#16110d';g.globalAlpha=.4;g.lineWidth=2;g.strokeRect(px+1,163,PHOTO_W-2,PHOTO_H-2);g.restore()}
 g.save();g.strokeStyle='#8b7961';g.globalAlpha=.19;g.lineWidth=1;g.strokeRect(px-2,160,PHOTO_W+4,PHOTO_H+4);g.restore();
 if(archiveFrames.length){
-g.fillStyle='#c6937b';g.font='22px monospace';g.textBaseline='middle';g.textAlign='left';
+g.fillStyle='#d7a07c';g.font='24px monospace';g.textBaseline='middle';g.textAlign='left';
 g.fillText('35MM',x+44,113);g.fillText(num+'A',x+220,113);
 g.beginPath();g.moveTo(x+299,104);g.lineTo(x+321,113);g.lineTo(x+299,122);g.closePath();g.fill();
-g.textAlign='center';g.font='22px RIDIBatang, serif';g.fillText(archiveEvent(archiveFrames[frame].eventId)?.[1]||'',x+568,113,450);
-g.font='22px monospace';g.textAlign='right';g.fillText(filmDate(archiveFrames[frame]),x+1092,113);
-g.save();g.translate(x+STRIP_PITCH/2,928);g.scale(-1,1);g.textAlign='center';g.fillStyle='#a67d69';g.font='20px monospace';g.fillText('35MM',-444,0);g.fillText(num+'  ◂',-246,0);g.fillText('COLOR NEGATIVE',0,0);g.fillText('▸  '+num+'A',246,0);g.fillText(filmDate(archiveFrames[frame]),420,0);g.restore();
+g.textAlign='center';g.font='25px RIDIBatang, serif';g.fillText(archiveEvent(archiveFrames[frame].eventId)?.[1]||'',x+545,113,350);
+g.font='24px monospace';g.textAlign='right';g.fillText(filmDate(archiveFrames[frame]),x+1092,113,315);
+g.save();g.translate(x+STRIP_PITCH/2,928);g.scale(-1,1);g.textAlign='center';g.fillStyle='#a67d69';g.font='20px monospace';g.fillText('35MM',-444,0);g.fillText(num+'  ◂',-246,0);g.fillText('COLOR NEGATIVE',0,0);g.fillText('▸  '+num+'A',246,0);g.fillText(filmDate(archiveFrames[frame]),413,0,245);g.restore();
 }
 }
 }
@@ -675,7 +675,7 @@ document.getElementById('filmDownload').addEventListener('click',async()=>{
  }catch(e){if(e.message!=='취소')alert(e.message||'영상 저장에 실패했어요.')}finally{cancelAnimationFrame(raf);if(recorder&&recorder.state!=='inactive')recorder.stop();stream?.getTracks().forEach(t=>t.stop());status.remove();button.disabled=false;button.removeAttribute('aria-busy');button.title='필름 영상 다운로드';filmExportBusy=false}
 });
 filmSeek.addEventListener('input',()=>{filmStop();showFilmFrame(Number(filmSeek.value))});
-async function openArchiveFilm(){if(!dayTripDone()||archiveFilm.open)return;const scope=allTripDone()?null:tab;activeFilmScope=filmScope();archiveFilm.querySelector('.film-top b').textContent=scope===null?'포항 · 경주':days[scope].title;const run=++archiveRun;filmStop();archiveFrames=[];filmGeneration++;filmLoadToken++;filmImages.clear();filmDisplayed=null;filmRoll=null;filmCtx.fillStyle='#080705';filmCtx.fillRect(0,0,STRIP_W,STRIP_H);stripPosition=0;stripEnd=0;stripFinished=false;stripCache.clear();archiveIndex=0;filmSeek.max='0';filmSeek.value='0';filmSeek.style.setProperty('--film-progress','0%');archiveFilm.querySelector('.film-empty').hidden=true;document.getElementById('filmPlace').textContent='';document.getElementById('filmCount').textContent='';archiveFilm.showModal();try{const order=new Map(archiveEventIds().map((id,i)=>[id,i]));const photos=await getArchivePhotos();if(run!==archiveRun||!archiveFilm.open)return;archiveFrames=photos.filter(p=>order.has(p.eventId)&&(scope===null||p.eventId.startsWith(scope+'-'))).sort((a,b)=>order.get(a.eventId)-order.get(b.eventId)||a.id-b.id);if(!archiveFrames.length){archiveFilm.querySelector('.film-empty').hidden=false;return}await Promise.all(archiveFrames.map(async p=>{if(!p.capturedDate)p.capturedDate=await originalCaptureDate(p.original)}));if(run!==archiveRun||!archiveFilm.open)return;await showFilmFrame(0);if(run!==archiveRun||!archiveFilm.open)return;const ready=await prepareFilm();if(!ready||run!==archiveRun||!archiveFilm.open)return;stripEnd=archiveFrames.length*2;stripFinished=false;filmSetPlaying(true);startFilmTexture()}catch(e){if(run===archiveRun&&archiveFilm.open){const empty=archiveFilm.querySelector('.film-empty');empty.hidden=false;empty.textContent='사진을 불러올 수 없어요.'}}}
+async function openArchiveFilm(){if(!dayTripDone()||archiveFilm.open)return;const scope=allTripDone()?null:tab;activeFilmScope=filmScope();archiveFilm.querySelector('.film-top b').textContent=scope===null?'포항 · 경주':days[scope].title;const run=++archiveRun;filmStop();archiveFrames=[];filmGeneration++;filmLoadToken++;filmImages.clear();filmDisplayed=null;filmRoll=null;filmCtx.fillStyle='#080705';filmCtx.fillRect(0,0,STRIP_W,STRIP_H);stripPosition=0;stripEnd=0;stripFinished=false;stripCache.clear();archiveIndex=0;filmSeek.max='0';filmSeek.value='0';filmSeek.style.setProperty('--film-progress','0%');archiveFilm.querySelector('.film-empty').hidden=true;document.getElementById('filmPlace').textContent='';document.getElementById('filmCount').textContent='';archiveFilm.showModal();try{const order=new Map(archiveEventIds().map((id,i)=>[id,i]));const photos=await getArchivePhotos();if(run!==archiveRun||!archiveFilm.open)return;archiveFrames=photos.filter(p=>order.has(p.eventId)&&(scope===null||p.eventId.startsWith(scope+'-'))).sort((a,b)=>order.get(a.eventId)-order.get(b.eventId)||a.id-b.id);if(!archiveFrames.length){archiveFilm.querySelector('.film-empty').hidden=false;return}await Promise.all(archiveFrames.map(async p=>{if(!p.capturedDate?.includes(':'))p.capturedDate=await originalCaptureDate(p.original)||p.capturedDate}));if(run!==archiveRun||!archiveFilm.open)return;await showFilmFrame(0);if(run!==archiveRun||!archiveFilm.open)return;const ready=await prepareFilm();if(!ready||run!==archiveRun||!archiveFilm.open)return;stripEnd=archiveFrames.length*2;stripFinished=false;filmSetPlaying(true);startFilmTexture()}catch(e){if(run===archiveRun&&archiveFilm.open){const empty=archiveFilm.querySelector('.film-empty');empty.hidden=false;empty.textContent='사진을 불러올 수 없어요.'}}}
 archiveFilm.querySelector('.film-close').addEventListener('click',()=>archiveFilm.close());
 archiveFilm.addEventListener('close',()=>{markFilmViewed(activeFilmScope);activeFilmScope=null;archiveRun++;filmStop();filmGeneration++;filmLoadToken++;filmImages.clear();filmDisplayed=null;filmRoll=null;if(archiveUrl){URL.revokeObjectURL(archiveUrl);archiveUrl=null}archiveFrames=[];archiveFilm.querySelector('.film-empty').textContent='아직 저장한 사진이 없어요.'});
 document.getElementById('filmPlay').addEventListener('click',()=>{if(!archiveFrames.length)return;if(archivePlaying){filmStop();return}if(!filmDisplayed)return;if(stripFinished){stripPosition=0;stripFinished=false;stripEnd=archiveFrames.length*2;syncStripSeek();drawFilm(performance.now())}if(stripEnd<=stripPosition)stripEnd=stripPosition+archiveFrames.length*2;filmSetPlaying(true);startFilmTexture()});
