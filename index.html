@@ -579,7 +579,37 @@ const filmReduced=matchMedia('(prefers-reduced-motion: reduce)');
 function stopFilmTexture(){clearInterval(filmTextureTimer);filmTextureTimer=null;cancelAnimationFrame(filmRaf);filmRaf=0;filmRoll=null;stripLastTime=0}
 function getFilmImage(item){if(filmImages.has(item.id))return filmImages.get(item.id);const promise=new Promise((resolve,reject)=>{const image=new Image(),url=URL.createObjectURL(item.blob);image.onload=()=>{URL.revokeObjectURL(url);resolve(image)};image.onerror=()=>{URL.revokeObjectURL(url);reject(Error('사진 로드 실패'))};image.src=url});filmImages.set(item.id,promise);return promise}
 function filmCover(ctx,img,x,y,w,h){if(!img)return;const z=Math.max(w/img.naturalWidth,h/img.naturalHeight),iw=img.naturalWidth*z,ih=img.naturalHeight*z;ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);ctx.restore()}
-function filmGrade(ctx,w,h){const pixels=ctx.getImageData(0,0,w,h),d=pixels.data;for(let i=0;i<d.length;i+=4){let r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255;const y=.2126*r+.7152*g+.0722*b;const curve=v=>Math.pow(v,.88)*.87+.035;const bright=Math.max(0,(y-.60)/.40);r=curve(y+(r-y)*.85)+.025+bright*.025;g=curve(y+(g-y)*.86)+.008;b=curve(y+(b-y)*.78)-.015+(.012*(1-y));d[i]=r*255;d[i+1]=g*255;d[i+2]=b*255}ctx.putImageData(pixels,0,0)}
+/* Original film-inspired color response, optical diffusion and density-dependent grain.
+   Render once per photo, then reuse the same pixels for playback and video export. */
+function filmGrade(ctx,w,h){
+const image=ctx.getImageData(0,0,w,h),d=image.data,clamp=x=>Math.max(0,Math.min(1,x)),smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
+const curve=x=>{x=clamp(x);return .028+.937*(x*x*(3-2*x)*.42+x*.58)};
+const mw=Math.max(1,Math.ceil(w/4)),mh=Math.max(1,Math.ceil(h/4));
+const light=document.createElement('canvas');light.width=mw;light.height=mh;const lc=light.getContext('2d',{willReadFrequently:true});
+lc.drawImage(ctx,0,0,mw,mh);const mask=lc.getImageData(0,0,mw,mh),m=mask.data;
+for(let i=0;i<m.length;i+=4){const r=m[i]/255,g=m[i+1]/255,b=m[i+2]/255,y=.2126*r+.7152*g+.0722*b;const v=smooth(.65,.98,y)*255;m[i]=m[i+1]=m[i+2]=v;m[i+3]=255}
+lc.putImageData(mask,0,0);
+const diffuse=document.createElement('canvas');diffuse.width=mw;diffuse.height=mh;const dc=diffuse.getContext('2d',{willReadFrequently:true});
+dc.fillStyle='#000';dc.fillRect(0,0,mw,mh);dc.filter='blur(2.5px)';dc.drawImage(light,0,0);dc.filter='none';const glow=dc.getImageData(0,0,mw,mh).data;
+dc.fillStyle='#000';dc.fillRect(0,0,mw,mh);dc.filter='blur(5px)';dc.drawImage(light,0,0);dc.filter='none';const halo=dc.getImageData(0,0,mw,mh).data;
+let seed=136793;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+const sample=(data,x,y)=>{const u=x*(mw-1)/Math.max(1,w-1),v=y*(mh-1)/Math.max(1,h-1),ix=Math.floor(u),iy=Math.floor(v),fx=u-ix,fy=v-iy,j=(iy*mw+ix)*4,k=(iy*mw+Math.min(ix+1,mw-1))*4,l=(Math.min(iy+1,mh-1)*mw+ix)*4,q=(Math.min(iy+1,mh-1)*mw+Math.min(ix+1,mw-1))*4;return ((data[j]*(1-fx)+data[k]*fx)*(1-fy)+(data[l]*(1-fx)+data[q]*fx)*fy)/255};
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+const i=(y*w+x)*4;let r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255;const lum=.2126*r+.7152*g+.0722*b;
+const shadow=1-smooth(.08,.58,lum),high=smooth(.40,.94,lum);
+const blue=smooth(.015,.25,b-r),green=smooth(.025,.25,g-Math.max(r,b)),skin=smooth(.02,.22,r-b)*(1-smooth(.02,.15,Math.abs(r-g)-.20));
+const sat=.94+.065*blue-.085*green+.025*skin;
+r=curve(lum+(r-lum)*sat)+.018*high-.008*shadow;
+g=curve(lum+(g-lum)*sat)+.009*high+.005*shadow;
+b=curve(lum+(b-lum)*sat)-.022*high+.013*shadow;
+const bloom=sample(glow,x,y)*.035*(1-lum);const halation=Math.max(0,sample(halo,x,y)-smooth(.65,.98,lum))*.075;
+r+=bloom+halation;g+=bloom*.89+halation*.32;b+=bloom*.75+halation*.09;
+const dx=(x-w*.5)/(w*.5),dy=(y-h*.5)/(h*.5),falloff=1-.055*smooth(.45,1.65,dx*dx+dy*dy);
+const grain=(random()+random()+random()-1.5)*(.019+.025*Math.sin(Math.PI*lum))*(1-.5*high);
+d[i]=255*clamp(r*falloff+grain);d[i+1]=255*clamp(g*falloff+grain*.94);d[i+2]=255*clamp(b*falloff+grain*.88);
+}
+ctx.putImageData(image,0,0);
+}
 function gradedFilmImage(img){const c=document.createElement('canvas');c.width=1000;c.height=800;const ctx=c.getContext('2d',{willReadFrequently:true});filmCover(ctx,img,0,0,1000,800);filmGrade(ctx,1000,800);return c}
 function renewFilmGrain(now){if(filmGrain&&now-filmGrainAt<55)return;filmGrainAt=now;const w=filmNoise.width,h=filmNoise.height,id=filmNoiseCtx.createImageData(w,h),d=id.data;for(let i=0;i<d.length;i+=4){const n=(Math.random()+Math.random()+Math.random()-1.5)*116;const v=128+n;d[i]=v;d[i+1]=v;d[i+2]=v;d[i+3]=255}filmNoiseCtx.putImageData(id,0,0);filmGrain=filmNoise}
 const STRIP_W=1380,STRIP_H=1044,STRIP_PITCH=1136,PHOTO_W=1076,PHOTO_H=720;
