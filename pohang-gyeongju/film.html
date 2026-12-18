@@ -9,13 +9,20 @@ async function openFilm(){
  const match=location.hash.match(/^#([a-f0-9]{32})\.([a-f0-9]{64})$/);
  if(!match)throw Error('전용 링크가 필요해요. 저장한 링크 전체를 열어 주세요.');
  const [,id,key]=match;const base='./film-archives/film-'+id;
- let bytes;const response=await fetch(base+'.bin',{cache:'no-cache',referrerPolicy:'no-referrer'});
+ let bytes;
+ const remote="https://dh-tour-film-vault.dohee916.chatgpt.site/api/archive/"+id+'/';
+ const remoteManifest=await fetch(remote+'manifest',{cache:'no-store',referrerPolicy:'no-referrer'}).catch(()=>null);
+ if(remoteManifest?.ok){
+ const {parts,size}=await remoteManifest.json();if(!Number.isInteger(parts)||parts<1||parts>60||!Number.isInteger(size)||size<29||size>120*1024*1024)throw Error('보관 파일 정보가 올바르지 않아요.');
+ bytes=new Uint8Array(size);for(let i=0;i<parts;i++){const r=await fetch(remote+i,{referrerPolicy:'no-referrer'});if(!r.ok)throw Error('보관 파일을 불러오지 못했어요.');const chunk=new Uint8Array(await r.arrayBuffer());const offset=i*2*1024*1024;if(chunk.length!==Math.min(2*1024*1024,size-offset))throw Error('보관 파일이 손상되었어요.');bytes.set(chunk,offset);msg.textContent='보관본 불러오는 중 '+(i+1)+' / '+parts}
+ }else{
+ const response=await fetch(base+'.bin',{cache:'no-cache',referrerPolicy:'no-referrer'});
  if(response.ok){bytes=new Uint8Array(await response.arrayBuffer())}else{
  const manifest=await fetch(base+'.json',{cache:'no-cache',referrerPolicy:'no-referrer'});
  if(!manifest.ok)throw Error('아직 보관 파일이 등록되지 않았어요. 등록 후 다시 열어 주세요.');
  const {parts}=await manifest.json();if(!Number.isInteger(parts)||parts<1||parts>1000)throw Error('보관 파일 정보가 올바르지 않아요.');
  const chunks=[];for(let i=0;i<parts;i++){const r=await fetch(base+'.'+i+'.bin',{referrerPolicy:'no-referrer'});if(!r.ok)throw Error('보관 파일을 모두 불러오지 못했어요.');chunks.push(new Uint8Array(await r.arrayBuffer()));msg.textContent='보관본 불러오는 중 '+(i+1)+' / '+parts}bytes=new Uint8Array(chunks.reduce((n,b)=>n+b.length,0));let off=0;for(const b of chunks){bytes.set(b,off);off+=b.length}
- }
+ }}
  if(bytes.length<29)throw Error('보관 파일이 손상되었어요.');
  msg.textContent='필름 준비 중…';
  const cryptoKey=await crypto.subtle.importKey('raw',hex(key),'AES-GCM',false,['decrypt']);
