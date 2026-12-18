@@ -925,16 +925,30 @@ document.getElementById('filmSaveHtml').addEventListener('click',async()=>{
 });
 
 
-/* Portable encrypted archive. Read only: never delete or write IndexedDB photo entries. */
+
+/* Encrypted portable archive. Never modify the IndexedDB photo records. */
 const filmPrivateButton=document.getElementById('filmSavePrivate'),filmPrivateResult=document.getElementById('filmPrivateResult'),filmPrivateNote=document.getElementById('filmPrivateNote'),filmPrivateOpen=document.getElementById('filmPrivateOpen'),filmPrivateCopy=document.getElementById('filmPrivateCopy');
 const filmPrivateHex=bytes=>Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
-const filmPrivateStorage='dh-tour-encrypted-film-link-v1';
-let filmPrivateUrl='';
+const filmPrivateStorage='dh-tour-encrypted-film-link-v1',filmUploadAuthStorage='dh-tour-vault-upload-auth-v1',filmVaultOrigin="https://dh-tour-film-vault.dohee916.chatgpt.site",filmVaultPartSize=2*1024*1024;
+let filmPrivateUrl='',filmUploadAuth='';
+try{filmUploadAuth=localStorage.getItem(filmUploadAuthStorage)||''}catch{}
 function showPrivateFilmLink(url,id){
  filmPrivateUrl=url;filmPrivateOpen.href=url;filmPrivateResult.hidden=false;
- filmPrivateNote.textContent='보관 파일 film-'+id+'.bin을 등록하면 전용 링크로 바로 재생돼요. 링크를 다른 사람에게 보내지 마세요.';
+ filmPrivateNote.textContent='보관한 필름은 어떤 브라우저에서든 전용 링크로 열 수 있어요.';
 }
 try{const saved=JSON.parse(localStorage.getItem(filmPrivateStorage)||'null');if(saved&&/^[a-f0-9]{32}$/.test(saved.id)&&/^[a-f0-9]{64}$/.test(saved.key)){showPrivateFilmLink(new URL('film.html#'+saved.id+'.'+saved.key,location.href).href,saved.id)}}catch{}
+async function filmVaultRequest(path,method,body,token=filmUploadAuth){
+ const headers={Authorization:'Bearer '+token};if(body instanceof Blob)headers['Content-Type']='application/octet-stream';else if(typeof body==='string')headers['Content-Type']='application/json';
+ const r=await fetch(filmVaultOrigin+path,{method,headers,body,mode:'cors',credentials:'omit',referrerPolicy:'no-referrer'});
+ if(!r.ok){const j=await r.json().catch(()=>({}));const e=Error(j.error||'보관 서버 연결에 실패했어요. ('+r.status+')');e.status=r.status;throw e}return r.json();
+}
+async function filmActivate(token){
+ if(!/^[a-f0-9]{64}$/.test(token))throw Error('연결 코드가 올바르지 않아요.');
+ await filmVaultRequest('/api/authorize','POST',undefined,token);filmUploadAuth=token;
+ try{localStorage.setItem(filmUploadAuthStorage,token)}catch{}
+}
+const filmActivation=location.hash.match(/^#film-upload=([a-f0-9]{64})$/);
+if(filmActivation){history.replaceState(history.state,'',location.pathname+location.search);filmActivate(filmActivation[1]).then(()=>alert('비공개 보관 연결 완료. 이제 필름에서 보관 버튼을 누르면 돼요.')).catch(e=>alert(e.message||'연결 실패. 다시 시도해 주세요.'))}
 filmPrivateCopy.onclick=async()=>{if(!filmPrivateUrl)return;try{await navigator.clipboard.writeText(filmPrivateUrl);filmPrivateCopy.textContent='복사됨';setTimeout(()=>filmPrivateCopy.textContent='링크 복사',1800)}catch{prompt('전용 링크를 복사해 주세요.',filmPrivateUrl)}};
 filmPrivateButton.addEventListener('click',async()=>{
  if(filmHtmlBusy||filmExportBusy||!archiveFrames.length)return;
@@ -942,16 +956,28 @@ filmPrivateButton.addEventListener('click',async()=>{
  const frames=archiveFrames.slice(),title=archiveFilm.querySelector('.film-top b').textContent||'도희투어',htmlButton=document.getElementById('filmSaveHtml'),videoButton=document.getElementById('filmDownload');
  filmHtmlBusy=true;filmPrivateButton.disabled=true;htmlButton.disabled=true;videoButton.disabled=true;filmStop();filmPrivateResult.hidden=true;
  try{
+ if(!filmUploadAuth){const token=prompt('최초 한 번만 보관 연결 코드를 입력해 주세요. 연결 링크를 열었던 브라우저에서는 생략됩니다.');if(!token)return;await filmActivate(token.trim())}
+ await filmVaultRequest('/api/authorize','POST');
  const records=[];for(let j=0;j<frames.length;j++){const p=frames[j];records.push({eventId:j,place:archiveEvent(p.eventId)?.[1]||'',stamp:filmDate(p),src:await filmPhotoData(p.blob)});filmPrivateButton.textContent='보관 중 '+(j+1)+' / '+frames.length}
  const html=buildOfflineFilm(records,title),rawKey=crypto.getRandomValues(new Uint8Array(32)),iv=crypto.getRandomValues(new Uint8Array(12)),id=filmPrivateHex(crypto.getRandomValues(new Uint8Array(16))),key=filmPrivateHex(rawKey);
  filmPrivateButton.textContent='암호화 중…';
  const cryptoKey=await crypto.subtle.importKey('raw',rawKey,'AES-GCM',false,['encrypt']);
  const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv},cryptoKey,new TextEncoder().encode(html));
  const blob=new Blob([iv,ciphertext],{type:'application/octet-stream'}),url=new URL('film.html#'+id+'.'+key,location.href).href;
+ const parts=Math.ceil(blob.size/filmVaultPartSize);if(parts>60)throw Error('보관본이 120MB를 넘어요. 기존 사진은 그대로 유지됩니다.');
+ const path='/api/archive/'+id+'/';
+ for(let i=0;i<parts;i++){
+  filmPrivateButton.textContent='보관 중 '+Math.round(i/parts*100)+'%';
+  const part=blob.slice(i*filmVaultPartSize,(i+1)*filmVaultPartSize,'application/octet-stream');
+  for(let attempt=0;;attempt++){try{await filmVaultRequest(path+i,'PUT',part);break}catch(e){if(attempt>=2||e.status===401||e.status===413)throw e;await new Promise(r=>setTimeout(r,800*(attempt+1)))}}
+ }
+ filmPrivateButton.textContent='마무리 중…';
+ await filmVaultRequest(path+'manifest','POST',JSON.stringify({parts,size:blob.size}));
  try{localStorage.setItem(filmPrivateStorage,JSON.stringify({id,key}))}catch{}
- showPrivateFilmLink(url,id);
- const fileUrl=URL.createObjectURL(blob),a=document.createElement('a');a.href=fileUrl;a.download='film-'+id+'.bin';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(fileUrl),60000);
- }catch(e){alert(e.message||'암호화에 실패했어요. 기존 사진은 그대로 유지됩니다.');if(filmPrivateUrl)filmPrivateResult.hidden=false}finally{filmHtmlBusy=false;filmPrivateButton.disabled=false;htmlButton.disabled=false;videoButton.disabled=false;filmPrivateButton.textContent='비공개 링크 보관'}
+ showPrivateFilmLink(url,id);filmPrivateButton.textContent='보관 완료';
+ location.assign(url);
+ }catch(e){if(e.status===401){filmUploadAuth='';try{localStorage.removeItem(filmUploadAuthStorage)}catch{}}alert((e.message||'보관에 실패했어요.')+' 기존 사진은 그대로 유지됩니다.');if(filmPrivateUrl)filmPrivateResult.hidden=false}
+ finally{if(filmPrivateUrl)filmPrivateResult.hidden=false;filmHtmlBusy=false;filmPrivateButton.disabled=false;htmlButton.disabled=false;videoButton.disabled=false;filmPrivateButton.textContent='비공개 링크 보관'}
 });
 
 let filmExportBusy=false;
