@@ -27,7 +27,9 @@ async function openFilm(){
  msg.textContent='필름 준비 중…';
  const cryptoKey=await crypto.subtle.importKey('raw',hex(key),'AES-GCM',false,['decrypt']);
  let decoded;try{decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},cryptoKey,bytes.slice(12))}catch{throw Error('전용 링크와 보관 파일이 일치하지 않아요.')}
- const html=new TextDecoder('utf-8',{fatal:true}).decode(decoded);
+ let plain=new Uint8Array(decoded);
+ if(plain[0]===31&&plain[1]===139){if(typeof DecompressionStream==='undefined')throw Error('이 브라우저에서는 압축된 필름을 열 수 없어요. 브라우저를 업데이트해 주세요.');plain=new Uint8Array(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())}
+ const html=new TextDecoder('utf-8',{fatal:true}).decode(plain);
  if(!html.startsWith('<!doctype html>'))throw Error('필름 형식을 읽을 수 없어요.');
  const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; connect-src \'none\'; base-uri \'none\'; form-action \'none\'">';
  const frame=document.createElement('iframe');frame.title='여행 필름';frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';frame.srcdoc=html.replace('<head>','<head>'+policy);document.body.appendChild(frame);document.getElementById('status').hidden=true;
