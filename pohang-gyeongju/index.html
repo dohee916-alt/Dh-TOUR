@@ -772,10 +772,31 @@ async function filmAudioDuration(src){const a=new Audio();a.preload='metadata';r
 function filmBgmFade(remaining,length){return Math.max(0,Math.min(1,remaining/Math.min(3,Math.max(.01,length))))}
 function makeFilmLoopBuffer(ctx,original,start,end){
  const rate=original.sampleRate,first=Math.max(0,Math.min(original.length-1,Math.round((start||0)*rate))),last=Math.max(first+1,Math.min(original.length,Math.round((end??original.duration)*rate))),count=last-first;
- const overlap=Math.max(0,Math.min(Math.round(rate*1),Math.floor(count*.12)));
- const buffer=ctx.createBuffer(original.numberOfChannels,count,rate);
- for(let c=0;c<original.numberOfChannels;c++){const src=original.getChannelData(c),dst=buffer.getChannelData(c);dst.set(src.subarray(first,last));for(let k=0;k<overlap;k++){const t=(k+1)/overlap,at=count-overlap+k;dst[at]=dst[at]*(1-t)+src[first+k]*t}}
- return {buffer,loopStart:overlap/rate,loopEnd:count/rate};
+ const channels=Array.from({length:original.numberOfChannels},(_,c)=>original.getChannelData(c));
+ const block=Math.max(1,Math.round(rate*.15)),blocks=Math.ceil(count/block),energy=[];
+ for(let j=0;j<blocks;j++){let sum=0,n=0;const from=first+j*block,to=Math.min(last,from+block);for(const src of channels)for(let i=from;i<to;i+=4){sum+=src[i]*src[i];n++}energy.push(Math.sqrt(sum/Math.max(1,n)))}
+ const ref=energy.slice().sort((a,b)=>a-b)[Math.floor((energy.length-1)*.65)]||.0001,edgeLimit=Math.min(Math.floor(blocks*.2),Math.floor(4*rate/block));
+ let head=0,tail=0;
+ // Keep the original first playback, but avoid quiet intro/outro material at each loop.
+ while(head<edgeLimit&&energy[head]<ref*.55)head++;
+ while(tail<edgeLimit&&energy[blocks-1-tail]<ref*.55)tail++;
+ const headOffset=head*block,tailOffset=Math.min(count-1,tail*block),length=count-tailOffset;
+ const overlap=Math.max(0,Math.min(Math.round(rate*2.5),Math.floor((length-headOffset)*.16),length-headOffset-1));
+ const buffer=ctx.createBuffer(original.numberOfChannels,length,rate),dest=channels.map((src,c)=>{const dst=buffer.getChannelData(c);dst.set(src.subarray(first,first+length));return dst});
+ if(overlap>0){
+  const from=length-overlap;
+  // Equal-power crossfade prevents a 3 dB dip when unrelated passages are mixed.
+  for(let k=0;k<overlap;k++){const t=(k+1)/overlap,w0=Math.cos(t*Math.PI/2),w1=Math.sin(t*Math.PI/2);for(let c=0;c<channels.length;c++)dest[c][from+k]=dest[c][from+k]*w0+channels[c][first+headOffset+k]*w1}
+  // Match short-window RMS through the overlap to the adjacent musical passages.
+  const rms=(arrays,base,n)=>{let sum=0,total=0;for(const src of arrays)for(let i=Math.max(0,base);i<Math.min(src.length,base+n);i+=4){sum+=src[i]*src[i];total++}return Math.sqrt(sum/Math.max(1,total))};
+  const window=Math.max(1,Math.round(.2*rate)),left=rms(dest,Math.max(0,from-window*3),Math.min(from,window*3)),right=rms(dest,headOffset+overlap,Math.min(window*3,length-headOffset-overlap)),anchors=Math.max(2,Math.ceil(overlap/window)),gains=[1];
+  for(let j=1;j<anchors;j++){const t=j/anchors,at=Math.round(t*overlap),half=Math.floor(window/2),measured=rms(dest,from+Math.max(0,at-half),Math.min(window,overlap-Math.max(0,at-half))),target=Math.sqrt((1-t)*left*left+t*right*right);const adjust=Math.max(.65,Math.min(2.5,target/Math.max(.0001,measured)));gains.push(adjust)}
+  gains.push(1);
+  for(let k=0;k<overlap;k++){const q=k/overlap*anchors,j=Math.min(anchors-1,Math.floor(q)),g=gains[j]+(gains[j+1]-gains[j])*(q-j);for(const dst of dest){const v=dst[from+k]*g;dst[from+k]=Math.abs(v)<=.98?v:Math.sign(v)*(.98+.02*Math.tanh((Math.abs(v)-.98)/.02))}}
+  // Preserve the seam exactly, including for waveforms with large peaks.
+  for(let c=0;c<channels.length;c++)dest[c][length-1]=channels[c][first+headOffset+overlap-1];
+ }
+ return {buffer,loopStart:(headOffset+overlap)/rate,loopEnd:length/rate};
 }
 function filmLoopOffset(loop,elapsed){const t=Math.max(0,elapsed||0),period=loop.loopEnd-loop.loopStart;return t<loop.loopEnd?t:loop.loopStart+(t-loop.loopEnd)%period}
 function createFilmLoopPlayer(settings,getContext=null){
