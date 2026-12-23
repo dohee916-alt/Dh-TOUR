@@ -31,7 +31,7 @@ async function openFilm(){
  if(plain[0]===31&&plain[1]===139){if(typeof DecompressionStream==='undefined')throw Error('이 브라우저에서는 압축된 필름을 열 수 없어요. 브라우저를 업데이트해 주세요.');plain=new Uint8Array(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())}
  const html=new TextDecoder('utf-8',{fatal:true}).decode(plain);
  if(!html.startsWith('<!doctype html>'))throw Error('필름 형식을 읽을 수 없어요.');
- const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; connect-src \'none\'; base-uri \'none\'; form-action \'none\'">';
+ const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; connect-src data:; base-uri \'none\'; form-action \'none\'">';
  const frame=document.createElement('iframe');frame.title='여행 필름';frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';frame.srcdoc=html.replace('<head>','<head>'+policy);document.body.appendChild(frame);document.getElementById('status').hidden=true;
  }catch(error){msg.textContent=error.message||'필름을 열 수 없어요.';retry.hidden=false}
 }
