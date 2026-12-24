@@ -633,13 +633,11 @@ const frontSigns=panels.map((_,k)=>{
 });
 function inkSide(P,i){const k=vertices[i].k;return k>=3&&P<1?frontSigns[k]:0;}
 function project(P,points,w,h){
- const zoom=smooth(clamp(P-WRAP,0,1));
- const scale=mix(Math.min(w*.94/(right-left),h*.80/reachY),Math.min(w*.40,h*.34),zoom);
- const a=mix(angle0,finalAngle,zoom),c=Math.cos(a),sn=Math.sin(a),tilt=.12;
- return points.map(([x,y,z],i)=>{
-  const k=vertices[i].k, layer=(k+1)*.012, offsetX=mix((left+right)/2,0,zoom),offsetY=mix((top+bottom)/2,0,zoom);
-  return [(c*x-sn*y-offsetX)*scale+w/2,((sn*x+c*y-offsetY)*Math.cos(tilt)-z*Math.sin(tilt))*scale+h/2,(sn*x+c*y)*Math.sin(tilt)+z*Math.cos(tilt)+layer,scale];
- });
+ const zoom=smooth(clamp(P-WRAP,0,1)),a=mix(angle0,finalAngle,zoom),c=Math.cos(a),sn=Math.sin(a),tilt=.12;
+ const q=points.map(([x,y,z],i)=>[c*x-sn*y,(sn*x+c*y)*Math.cos(tilt)-z*Math.sin(tilt),(sn*x+c*y)*Math.sin(tilt)+z*Math.cos(tilt)+(vertices[i].k+1)*.012]);
+ const xs=q.map(p=>p[0]),ys=q.map(p=>p[1]),l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys);
+ const nominal=mix(Math.min(w*.94/(right-left),h*.80/reachY),Math.min(w*.40,h*.34),zoom),scale=Math.min(nominal,w*.90/Math.max(.01,r-l),h*.86/Math.max(.01,b-t));
+ return q.map(([x,y,z])=>[(x-(l+r)/2)*scale+w/2,(y-(t+b)/2)*scale+h/2,z,scale]);
 }
 let grainCanvas=null;
 function texture(text){
@@ -705,7 +703,7 @@ const paint=makeRenderer(canvas);window.nadoStarImage=col=>starImage(col);
 canvas.setAttribute('role','button');canvas.tabIndex=0;canvas.setAttribute('aria-label','종이를 눌러 접기');canvas.style.cursor='pointer';canvas.style.touchAction='manipulation';canvas.style.aspectRatio='640 / 380';
 function size(){const b=canvas.getBoundingClientRect();if(!b.width)return;const d=Math.min(2,window.devicePixelRatio||1);const w=Math.round(b.width*d),h=Math.round(b.height*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}draw()}
 function alignWish(){const b=canvas.getBoundingClientRect(),host=wish.offsetParent?.getBoundingClientRect();if(!host||!b.width)return;const pts=project(0,initial,canvas.width,canvas.height),scale=pts[0][3],cx=canvas.width/2+(.60-.5)*(right-left)*scale,cy=canvas.height/2+(tailMid-(top+bottom)/2)*Math.cos(.12)*scale;const width=(right-left)*scale*.63*b.width/canvas.width,height=(bottom-top)*scale*.48*b.height/canvas.height;wish.style.setProperty('left',(b.left-host.left+cx*b.width/canvas.width)+'px','important');wish.style.setProperty('top',(b.top-host.top+cy*b.height/canvas.height)+'px','important');wish.style.setProperty('width',width+'px','important');wish.style.setProperty('height',height+'px','important');wish.style.setProperty('font-size',Math.min(height*.78,width/Math.max(8,wish.value.length)*1.05)+'px','important')}
-function draw(){wish.style.display=pose<1&&!lockedText?'block':'none';if(pose<1&&!lockedText)alignWish();paint(pose,color,pose>=1||document.activeElement===wish?'':(lockedText||wish.value));hint.textContent='';canvas.style.cursor=pose>=END?'grab':'pointer';canvas.classList.toggle('ready',pose>=END);$('placeStar').hidden=pose<END}
+function draw(){palette.style.display=lockedText?'none':'';canvas.style.setProperty('grid-column',lockedText?'1 / -1':'2','important');wish.style.display=pose<1&&!lockedText?'block':'none';if(pose<1&&!lockedText)alignWish();paint(pose,color,pose>=1||document.activeElement===wish?'':(lockedText||wish.value));hint.textContent='';canvas.style.cursor=pose>=END?'grab':'pointer';canvas.classList.toggle('ready',pose>=END);$('placeStar').hidden=pose<END}
 function advance(){if(target>=END)return;if(!wish.value.trim()){wish.focus();return}if(!lockedText){lockedText=wish.value.trim();wish.readOnly=true;wish.blur()}if(target>pose+.01)return;target=Math.min(END,Math.floor(pose+.01)+1);if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}draw()}
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;pose=Math.min(target,pose+dt*1.8);draw();if(pose<target){raf=requestAnimationFrame(frame);return}raf=0;if(pose>=END&&!stored){canvas.style.cursor='grab'}}
 function restart(){if(raf)cancelAnimationFrame(raf);raf=0;pose=target=0;stored=false;lockedText='';wish.readOnly=false;wish.value='';s.wish='';save();draw()}
