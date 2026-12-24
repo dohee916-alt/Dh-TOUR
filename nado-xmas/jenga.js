@@ -20,7 +20,7 @@ export function createJenga(host, status) {
   let deck=[],hunmin=false,missionPending=false;
   const mission={hidden:true};
   let reading=null;
-  function clearReading(){if(!reading)return;scene.remove(reading.mesh);reading.mesh.geometry.dispose();reading.mesh.material.map.dispose();reading.mesh.material.dispose();reading=null;}
+  function clearReading(){if(!reading)return;const r=reading;r.b.mesh.material=r.original;r.face.map.dispose();r.face.dispose();r.b.mesh.scale.copy(r.scale);r.b.mesh.castShadow=true;r.b.mesh.receiveShadow=true;r.b.mesh.position.copy(r.pos);r.b.mesh.quaternion.copy(r.q);reading=null;}
   function showMission(b){
     const m=b.mission;if(!m)return;missionPending=true;
     if(m.id==='G1')hunmin=true;
@@ -33,10 +33,9 @@ export function createJenga(host, status) {
     lines.forEach((v,i)=>ctx.fillText(v,768,235+(i-(lines.length-1)/2)*83));
     ctx.font='30px sans-serif';ctx.fillText(typeof m.id==='number'?'#'+m.id:m.id==='G3'?'퀴즈 열기 · 다시 누르면 쌓기':'누르면 쌓기',768,455);
     const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
-    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(3,.976),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,depthTest:false}));mesh.renderOrder=100;scene.add(mesh);
-    reading={mesh,m,b,opened:false};
+    const mesh=b.mesh,original=mesh.material,face=new THREE.MeshBasicMaterial({map:tex});const mats=original.slice();mats[3]=face;mesh.material=mats;mesh.castShadow=false;mesh.receiveShadow=false;reading={mesh,m,b,original,face,scale:mesh.scale.clone(),pos:mesh.position.clone(),q:mesh.quaternion.clone(),opened:false};
   }
-  function readStep(){if(!reading)return;const r=reading,aspect=host.clientWidth/Math.max(1,host.clientHeight),w=Math.min((camera.right-camera.left)*.88,7.5);r.mesh.scale.setScalar(w/3);r.mesh.quaternion.copy(camera.quaternion);const center=new THREE.Vector3(0,-.48,0).unproject(camera);r.mesh.position.copy(center);}
+  function readStep(){if(!reading)return;const r=reading,aspect=host.clientWidth/Math.max(1,host.clientHeight),w=Math.min((camera.right-camera.left)*.88,7.5);const targetScale=r.scale.clone().multiplyScalar(w/3);r.mesh.scale.lerp(targetScale,.16);const q=camera.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2));r.mesh.quaternion.slerp(q,.16);const center=new THREE.Vector3(0,-.42,-.85).unproject(camera);r.mesh.position.lerp(center,.16);}
   const canvas=renderer.domElement; canvas.style.touchAction='none'; canvas.style.display='block'; canvas.setAttribute('aria-label','젠가 블록 타워');
   const ambient=new THREE.HemisphereLight(0xfff3d9,0x6c594b,2.0); scene.add(ambient);
   const key=new THREE.DirectionalLight(0xfff0d6,2.5); key.position.set(-4,12,7); key.castShadow=true;
@@ -91,7 +90,7 @@ export function createJenga(host, status) {
   function say(){status.textContent=ended?'Player '+(player+1)+' 패배 · '+moves+'개 성공':placement?'Player '+(player+1)+(missionPending?' · 블록 뒷면 확인':' · 타워 위로 옮겨 손 떼기'):settling?'Player '+(player+1)+' · 균형 확인':'Player '+(player+1)+' · '+moves+'개 성공';if(hunmin&&!ended)status.textContent+=' · 훈민정음 진행 중';}
   function select(b){selected=b;highlight.visible=!!b&&!ended;if(b){highlight.position.copy(b.mesh.position);highlight.quaternion.copy(b.mesh.quaternion);}}
   function reset(){
-    for(const b of blocks)scene.remove(b.mesh);
+    clearReading();for(const b of blocks)scene.remove(b.mesh);
     deck=shuffle([...games,...shuffle(questions).slice(0,32)]);hunmin=false;missionPending=false;clearReading();
     blocks=[];makeWorld();player=0;moves=0;top=ROWS;slot=0;ended=false;placement=null;drag=null;settling=0;select(null);age=0;unstable=0;
     az=targetAz=.65;elev=targetElev=.16;center=3.65;viewHeight=10.3;
@@ -196,7 +195,7 @@ export function createJenga(host, status) {
     const goal=from.clone();placement={b,from,q,to,destQ,row,i,time:0,goal,minY:to.y-.3,depthMode:false};showMission(b);say();
   }
   function placeStep(dt){
-    if(!placement)return;
+    if(!placement||missionPending)return;
     const p=placement,m=p.b.mesh;
     m.position.lerp(p.goal,1-Math.exp(-dt*12));
     if(p.goal.y>=p.minY)m.quaternion.slerp(p.destQ,1-Math.exp(-dt*9));
