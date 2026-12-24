@@ -27,7 +27,7 @@ for(let k=0;k<N;k++){
  for(let y=0;y<=GRID;y++)for(let x=0;x<=GRID;x++){
   const u=x/GRID,v=y/GRID;
   const p=a.map((val,i)=>mix(mix(val,b[i],v),mix(c[i],d[i],v),u));
-  p[2]=k===N-1?.0065:(.0025*k+.001);
+  p[2]=0;
   vertices.push({p,k});
   tex.push((k+u)/N,v);
  }
@@ -42,7 +42,7 @@ function shape(P){
   let q=p.slice();
   for(let h=k-1;h>=2;h--){
    const f=smooth(clamp(P-(h-2),0,1));
-   const sign=h%2?1:-1;
+   const sign=h%2?-1:1;
    q=rotate(q,joints[h],sign*Math.PI*(1-f));
   }
   if(P>WRAP){
@@ -76,46 +76,56 @@ flat.forEach((p,i)=>{tex[i*2]=(p[0]-left)/(right-left);tex[i*2+1]=(p[1]-top)/(bo
 const tailMid=(flat[3*stride][1]+flat[3*stride+edgeIndex][1])/2;
 const textY=(tailMid-top)/(bottom-top);
 function crease(P,i){const k=vertices[i].k,x=(i%stride)%(GRID+1)/GRID;const left=k<3?1:smooth(clamp(P-(k-3),0,1)),right=k<2?1:smooth(clamp(P-(k-2),0,1));return Math.max(left*Math.exp(-x*16),right*Math.exp(-(1-x)*16));}
+// The viewing frame stays fixed while the strip wraps. Only the paper moves.
+const ca=Math.cos(angle0),sa=Math.sin(angle0);
+let reachX=1,reachY=1;
+for(let p=0;p<=WRAP;p+=.125)for(const [x,y] of shape(p)){reachX=Math.max(reachX,Math.abs(ca*x-sa*y));reachY=Math.max(reachY,Math.abs(sa*x+ca*y));}
+const frontSigns=panels.map((_,k)=>{
+ const i=k*GRID*GRID*6;
+ const [a,b,c]=indices.slice(i,i+3).map(j=>flat[j]);
+ return ((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))<0?1:-1;
+});
+function inkSide(P,i){const k=vertices[i].k;return k>=3&&P<k-2?frontSigns[k]:0;}
 function project(P,points,w,h){
- const a=mix(angle0,finalAngle,smooth(P/END)), c=Math.cos(a),sn=Math.sin(a), tilt=.20*smooth(P/WRAP);
- const rot=points.map(([x,y,z])=>[c*x-sn*y,(sn*x+c*y)*Math.cos(tilt)-z*Math.sin(tilt),(sn*x+c*y)*Math.sin(tilt)+z*Math.cos(tilt)]);
- let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
- for(const p of rot){minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1]);}
- let scale=Math.min(w*.76/(maxX-minX),h*.76/(maxY-minY),h*mix(.115,.235,smooth(P/WRAP)));
- const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
- return rot.map(p=>[(p[0]-cx)*scale+w/2,(p[1]-cy)*scale+h/2,p[2],scale]);
+ const zoom=smooth(clamp(P-WRAP,0,1));
+ const scale=mix(Math.min(w*.45/reachX,h*.43/reachY,h*.115),Math.min(w*.40,h*.235),zoom);
+ const a=mix(angle0,finalAngle,zoom),c=Math.cos(a),sn=Math.sin(a),tilt=.20*zoom;
+ return points.map(([x,y,z],i)=>{
+  const k=vertices[i].k, layer=k===N-1?.0065:.0025*k+.001;
+  return [(c*x-sn*y)*scale+w/2,((sn*x+c*y)*Math.cos(tilt)-z*Math.sin(tilt))*scale+h/2,(sn*x+c*y)*Math.sin(tilt)+z*Math.cos(tilt)+layer,scale];
+ });
 }
 function texture(text){
- const t=document.createElement('canvas');t.width=2048;t.height=256;const c=t.getContext('2d');
+ const t=document.createElement('canvas');t.width=2048;t.height=512;const c=t.getContext('2d');
  let seed=29407;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  const im=c.createImageData(t.width,t.height);
  for(let y=0;y<t.height;y++)for(let x=0;x<t.width;x++){const n=225+Math.round((rand()-.5)*17+3*Math.sin(x*.027)*Math.cos(y*.051)+2*Math.sin(x*.098+y*.15));const i=(y*t.width+x)*4;im.data[i]=im.data[i+1]=im.data[i+2]=n;im.data[i+3]=255}
  c.putImageData(im,0,0);
  for(let i=0;i<4600;i++){let x=rand()*t.width,y=rand()*t.height,a=rand()*TAU,len=2+rand()*10;c.strokeStyle=i%3?'rgba(255,255,255,.19)':'rgba(85,68,56,.11)';c.lineWidth=.5+rand()*.65;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+Math.cos(a)*len*.6,y+Math.sin(a)*len*.6+2,x+Math.cos(a)*len,y+Math.sin(a)*len);c.stroke()}
- if(text){c.save();c.translate(t.width*.60,t.height*textY);c.font='86px system-ui, sans-serif';c.fillStyle='#63504d';c.textBaseline='middle';c.textAlign='center';c.fillText(text,0,0,t.width*.63);c.restore()}
+ if(text){c.save();c.translate(t.width*.60,t.height*textY);c.font='104px system-ui, sans-serif';c.fillStyle='#63504d';c.textBaseline='middle';c.textAlign='center';c.fillText(text,0,0,t.width*.63);c.restore()}
  return t;
 }
 function makeRenderer(cv){
  // A real depth-buffered WebGL renderer. A projected mesh fallback uses identical geometry.
  const gl=cv.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:true});
- let texCanvas=texture(''), prev=null;
+ const blankCanvas=texture('');let texCanvas=blankCanvas, prev=null;
  if(gl){
  const shader=(type,source)=>{let sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh};
  const prog=gl.createProgram();
- gl.attachShader(prog,shader(gl.VERTEX_SHADER,'attribute vec3 pos;attribute vec3 normal;attribute vec2 uv;attribute float seam;varying vec3 n;varying vec2 t;varying float foldEdge;void main(){n=normal;t=uv;foldEdge=seam;gl_Position=vec4(pos,1.);}'));
- gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 n;varying vec2 t;varying float foldEdge;uniform vec3 ink;uniform sampler2D paper;void main(){vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;float lighting=.77+.29*max(0.,dot(N,normalize(vec3(-.35,.45,.85))));vec3 tex=texture2D(paper,t).rgb;gl_FragColor=vec4(ink*tex*1.12*lighting*(1.-.14*foldEdge),1.);}'));
+ gl.attachShader(prog,shader(gl.VERTEX_SHADER,'attribute vec3 pos;attribute vec3 normal;attribute vec2 uv;attribute float seam;attribute float inkSide;varying vec3 n;varying vec2 t;varying float foldEdge;varying float printedSide;void main(){n=normal;t=uv;foldEdge=seam;printedSide=inkSide;gl_Position=vec4(pos,1.);}'));
+ gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 n;varying vec2 t;varying float foldEdge;varying float printedSide;uniform vec3 ink;uniform sampler2D paper;uniform sampler2D paperBack;void main(){vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;float lighting=.77+.29*max(0.,dot(N,normalize(vec3(-.35,.45,.85))));bool printed=(gl_FrontFacing&&printedSide>.5)||(!gl_FrontFacing&&printedSide<-.5);vec3 tex=printed?texture2D(paper,t).rgb:texture2D(paperBack,t).rgb;gl_FragColor=vec4(ink*tex*1.12*lighting*(1.-.14*foldEdge),1.);}'));
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
- const buf=gl.createBuffer(),nb=gl.createBuffer(),ub=gl.createBuffer(),sb=gl.createBuffer(),ib=gl.createBuffer(),tx=gl.createTexture();
+ const buf=gl.createBuffer(),nb=gl.createBuffer(),ub=gl.createBuffer(),sb=gl.createBuffer(),fb=gl.createBuffer(),ib=gl.createBuffer(),tx=gl.createTexture(),back=gl.createTexture();
  const attr=(name,b,size,data,usage)=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,usage);let l=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,size,gl.FLOAT,false,0,0)};
  attr('uv',ub,2,new Float32Array(tex),gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);
  gl.bindTexture(gl.TEXTURE_2D,tx);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
- gl.uniform1i(gl.getUniformLocation(prog,'paper'),0);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+ gl.uniform1i(gl.getUniformLocation(prog,'paper'),0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,back);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,blankCanvas);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.uniform1i(gl.getUniformLocation(prog,'paperBack'),1);gl.activeTexture(gl.TEXTURE0);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
  return (P,col,txt)=>{
   if(prev!==txt){prev=txt;texCanvas=texture(txt);gl.bindTexture(gl.TEXTURE_2D,tx);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,texCanvas)}
   const w=cv.width,h=cv.height,pts=project(P,shape(P),w,h);let pos=new Float32Array(pts.length*3),norm=new Float32Array(pts.length*3);
   pts.forEach((p,i)=>{pos.set([p[0]/w*2-1,1-p[1]/h*2,-p[2]*.15],i*3)});
   for(let i=0;i<indices.length;i+=3){let a=indices[i],b=indices[i+1],c=indices[i+2];const q=j=>[pts[j][0]/pts[j][3],-pts[j][1]/pts[j][3],pts[j][2]],n=cross(sub(q(b),q(a)),sub(q(c),q(a)));for(let k of [a,b,c])for(let j=0;j<3;j++)norm[k*3+j]+=n[j]}
-  attr('pos',buf,3,pos,gl.DYNAMIC_DRAW);attr('normal',nb,3,norm,gl.DYNAMIC_DRAW);attr('seam',sb,1,new Float32Array(vertices.map((_,i)=>crease(P,i))),gl.DYNAMIC_DRAW);
+  attr('pos',buf,3,pos,gl.DYNAMIC_DRAW);attr('normal',nb,3,norm,gl.DYNAMIC_DRAW);attr('seam',sb,1,new Float32Array(vertices.map((_,i)=>crease(P,i))),gl.DYNAMIC_DRAW);attr('inkSide',fb,1,new Float32Array(vertices.map((_,i)=>inkSide(P,i))),gl.DYNAMIC_DRAW);
   gl.viewport(0,0,w,h);gl.clearColor(.125,.204,.314,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform3fv(gl.getUniformLocation(prog,'ink'),[1,3,5].map(i=>parseInt(col.slice(i,i+2),16)/255));gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
  };
@@ -130,7 +140,7 @@ function makeRenderer(cv){
   faces.sort((a,b)=>a.z-b.z);
   // Affine texture mapping on projected triangles, no independent silhouette or bitmap swap.
   for(const {ids,q} of faces){
-   let [a,b,c]=q;let uv=ids.map(i=>[tex[2*i]*texCanvas.width,tex[2*i+1]*texCanvas.height]);let [A,B,C]=uv;
+   let [a,b,c]=q;const front=((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))<0;const faceSide=inkSide(P,ids[0]);const faceTexture=(front&&faceSide>0||!front&&faceSide<0)?texCanvas:blankCanvas;let uv=ids.map(i=>[tex[2*i]*faceTexture.width,tex[2*i+1]*faceTexture.height]);let [A,B,C]=uv;
    const det=(B[0]-A[0])*(C[1]-A[1])-(C[0]-A[0])*(B[1]-A[1]);if(Math.abs(det)<1e-8)continue;
    const m=(v0,v1,v2)=>[((v1-v0)*(C[1]-A[1])-(v2-v0)*(B[1]-A[1]))/det,((B[0]-A[0])*(v2-v0)-(C[0]-A[0])*(v1-v0))/det];
    const [xx,xy]=m(a[0],b[0],c[0]),[yx,yy]=m(a[1],b[1],c[1]);
@@ -138,7 +148,7 @@ function makeRenderer(cv){
    const shade=(.82+.18*Math.abs(dot(n,unit([-.35,.45,.85]))))*(1-.14*ids.reduce((sum,i)=>sum+crease(P,i),0)/3);
    ctx.save();ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.closePath();ctx.clip();
    ctx.fillStyle='rgb('+rgb.map(v=>Math.round(v*shade)).join(',')+')';ctx.fillRect(0,0,w,h);
-   ctx.globalCompositeOperation='multiply';ctx.setTransform(xx,yx,xy,yy,a[0]-xx*A[0]-xy*A[1],a[1]-yx*A[0]-yy*A[1]);const sx=Math.max(0,Math.floor(Math.min(A[0],B[0],C[0]))),sy=Math.max(0,Math.floor(Math.min(A[1],B[1],C[1]))),sw=Math.min(texCanvas.width-sx,Math.max(1,Math.ceil(Math.max(A[0],B[0],C[0]))-sx)),sh=Math.min(texCanvas.height-sy,Math.max(1,Math.ceil(Math.max(A[1],B[1],C[1]))-sy));ctx.drawImage(texCanvas,sx,sy,sw,sh,sx,sy,sw,sh);ctx.restore();
+   ctx.globalCompositeOperation='multiply';ctx.setTransform(xx,yx,xy,yy,a[0]-xx*A[0]-xy*A[1],a[1]-yx*A[0]-yy*A[1]);const sx=Math.max(0,Math.floor(Math.min(A[0],B[0],C[0]))),sy=Math.max(0,Math.floor(Math.min(A[1],B[1],C[1]))),sw=Math.min(texCanvas.width-sx,Math.max(1,Math.ceil(Math.max(A[0],B[0],C[0]))-sx)),sh=Math.min(texCanvas.height-sy,Math.max(1,Math.ceil(Math.max(A[1],B[1],C[1]))-sy));ctx.drawImage(faceTexture,sx,sy,sw,sh,sx,sy,sw,sh);ctx.restore();
   }
  };
 }
