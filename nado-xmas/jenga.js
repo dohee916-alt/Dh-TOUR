@@ -47,7 +47,7 @@ export function createJenga(host, status) {
   function makeWorld(){
     world=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0),allowSleep:true});
     world.broadphase=new CANNON.SAPBroadphase(world);world.solver.iterations=28;world.solver.tolerance=.001;
-    Object.assign(world.defaultContactMaterial,{friction:.38,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5,frictionEquationStiffness:1e7,frictionEquationRelaxation:5});
+    Object.assign(world.defaultContactMaterial,{friction:.48,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5,frictionEquationStiffness:1e7,frictionEquationRelaxation:5});
     woodPhysics=new CANNON.Material('wood');slidePhysics=new CANNON.Material('sliding');world.addContactMaterial(new CANNON.ContactMaterial(woodPhysics,slidePhysics,{friction:.035,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5}));
     const ground=new CANNON.Body({mass:0,shape:new CANNON.Plane()});ground.quaternion.setFromEuler(-Math.PI/2,0,0);world.addBody(ground);
   }
@@ -59,12 +59,12 @@ export function createJenga(host, status) {
   function addBlock(row,i){
     const mesh=new THREE.Mesh(geo,materials[(row*7+i*3)%materials.length]);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
     const body=new CANNON.Body({mass:.45,material:woodPhysics,shape:new CANNON.Box(new CANNON.Vec3(L/2,H/2,W/2)),linearDamping:.24,angularDamping:.36,sleepSpeedLimit:.055,sleepTimeLimit:.7});
-    const b={body,mesh,row,i};mesh.userData.block=b;blocks.push(b);
+    const thickness=1+Math.sin(row*17+i*29)*.012;mesh.scale.y=thickness;body.shapes[0].halfExtents.y=H*thickness/2;body.shapes[0].updateConvexPolyhedronRepresentation();body.shapes[0].updateBoundingSphereRadius();body.updateBoundingRadius();body.updateMassProperties();const b={body,mesh,row,i};mesh.userData.block=b;blocks.push(b);
     const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),row%2?Math.PI/2:0);
     setBody(b,location(row,i),q);world.addBody(body);
     return b;
   }
-  function say(){status.textContent=ended?'Player '+(player+1)+' 패배 · '+moves+'개 성공':(placement||settling)?'Player '+(player+1)+' · 쌓는 중':'Player '+(player+1)+' · '+moves+'개 성공';}
+  function say(){status.textContent=ended?'Player '+(player+1)+' 패배 · '+moves+'개 성공':placement?'Player '+(player+1)+' · 블록을 옮겨 놓기':settling?'Player '+(player+1)+' · 균형 확인':'Player '+(player+1)+' · '+moves+'개 성공';}
   function select(b){selected=b;highlight.visible=!!b&&!ended;if(b){highlight.position.copy(b.mesh.position);highlight.quaternion.copy(b.mesh.quaternion);}}
   function reset(){
     for(const b of blocks)scene.remove(b.mesh);
@@ -91,13 +91,14 @@ export function createJenga(host, status) {
     renderer.render(scene,camera);
   }
   function canPull(b){return b&&b.row<top-1&&!ended&&!placement&&!settling;}
-  function rotate(delta){targetAz+=delta;select(null);}
+  function rotate(delta){if(placement){placement.destQ.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),delta/4));return;}targetAz+=delta;select(null);}
   function hit(e){
     const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);
     ray.setFromCamera(pointer,camera);return ray.intersectObjects(blocks.map(b=>b.mesh),false)[0]?.object.userData.block;
   }
   function start(e){
     if(drag||!e.isPrimary)return;
+    if(placement&&!ended){canvas.setPointerCapture(e.pointerId);drag={mode:'place',id:e.pointerId,x:e.clientX,y:e.clientY,origin:placement.goal.clone()};return;}
     const b=hit(e);
     canvas.setPointerCapture(e.pointerId);
     if(!canPull(b)){drag={mode:'orbit',id:e.pointerId,x:e.clientX,y:e.clientY,az:targetAz,el:targetElev};select(null);return;}
@@ -113,11 +114,12 @@ export function createJenga(host, status) {
     const d=drag;if(!d||d.id!==e.pointerId)return;
     const dx=e.clientX-d.x,dy=e.clientY-d.y;
     if(d.released)return;
+    if(d.mode==='place'){const r=canvas.getBoundingClientRect(),scale=(camera.top-camera.bottom)/r.height;const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);placement.goal.copy(d.origin).addScaledVector(right,dx*scale);placement.goal.y=Math.max(placement.minY,Math.min(placement.minY+2,d.origin.y-dy*scale));return;}
     if(d.mode==='orbit'){targetAz=d.az-dx*.009;targetElev=Math.max(.06,Math.min(.48,d.el+dy*.004));return;}
     const along=(dx*d.screen.x+dy*d.screen.y)/d.screen.lengthSq();
     if(!d.moving){
       if(Math.hypot(dx,dy)<5)return;
-      d.moving=true;d.b.body.material=slidePhysics;d.b.body.type=CANNON.Body.KINEMATIC;d.b.body.updateMassProperties();d.b.body.wakeUp();
+      d.moving=true;d.b.body.wakeUp();
       for(const b of blocks)if(b.row>=d.b.row-1)b.body.wakeUp();
     }
     d.goal=Math.max(-3.75,Math.min(3.75,along));
@@ -128,15 +130,13 @@ export function createJenga(host, status) {
       d.b.body.material=woodPhysics;d.b.body.type=CANNON.Body.DYNAMIC;d.b.body.updateMassProperties();d.b.body.velocity.setZero();d.b.body.angularVelocity.setZero();d.b.body.wakeUp();
     }
   }
-  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(e.type==='pointerup'&&d.mode==='block'&&d.moving){d.released=true;return;}if(d.released&&e.type==='lostpointercapture')return;release();}
+  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;if(e.type==='pointerup')dropBlock();return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){release();return;}if(d.released&&e.type==='lostpointercapture')return;release();}
   function pullStep(dt){
     const d=drag;if(!d||d.mode!=='block'||!d.moving||ended)return;
     const b=d.b,body=b.body;
     const target=d.p.clone().addScaledVector(d.axis,d.goal);
     const delta=target.sub(new THREE.Vector3(body.position.x,body.position.y,body.position.z));
-    if(d.released&&delta.length()<.025){release();return;}
-    if(delta.length()>10*dt)delta.setLength(10*dt);
-    body.velocity.set(delta.x/dt,delta.y/dt,delta.z/dt);body.angularVelocity.setZero();
+    const velocity=new THREE.Vector3(body.velocity.x,body.velocity.y,body.velocity.z);const force=delta.multiplyScalar(24).addScaledVector(velocity,-4);if(force.length()>32)force.setLength(32);body.applyForce(new CANNON.Vec3(force.x,force.y,force.z),new CANNON.Vec3(0,.12,0));
     const nominal=location(b.row,b.i);
     const offset=new THREE.Vector3(body.position.x,body.position.y,body.position.z).sub(nominal);
     if(Math.abs(offset.dot(d.axis))>L+.12)beginPlacement(b);
@@ -149,21 +149,23 @@ export function createJenga(host, status) {
     const highest=Math.max(...blocks.filter(x=>x!==b).map(x=>x.body.position.y));
     to.y=Math.max(to.y,highest+H+.035);
     const destQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),row%2?Math.PI/2:0);
-    placement={b,from,q,to,destQ,row,i,time:0};say();
+    const goal=from.clone();goal.y=to.y+1.1;placement={b,from,q,to,destQ,row,i,time:0,goal,minY:to.y-.3};say();
   }
   function placeStep(dt){
     if(!placement)return;
-    const p=placement;p.time+=dt;
-    const t=Math.min(1,p.time/.82),ease=t*t*(3-2*t),lift=Math.max(p.from.y,p.to.y)+1.15;
-    const m=p.b.mesh;
-    if(t<.4){m.position.copy(p.from);m.position.y=THREE.MathUtils.lerp(p.from.y,lift,t/.4);}
-    else if(t<.78){m.position.copy(p.from).lerp(p.to,(t-.4)/.38);m.position.y=lift;}
-    else{m.position.copy(p.to);m.position.y=THREE.MathUtils.lerp(lift,p.to.y,(t-.78)/.22);}
-    m.quaternion.copy(p.q).slerp(p.destQ,ease);
-    if(t===1){
-      const b=p.b;b.row=p.row;b.i=p.i;b.body.material=woodPhysics;b.body.type=CANNON.Body.DYNAMIC;b.body.updateMassProperties();setBody(b,p.to,p.destQ);world.addBody(b.body);b.body.wakeUp();placement=null;
-      if(!ended){if(++slot===3){slot=0;top++;}settling=1.25;say();}
-    }
+    const p=placement,m=p.b.mesh;
+    m.position.lerp(p.goal,1-Math.exp(-dt*12));
+    m.quaternion.slerp(p.destQ,1-Math.exp(-dt*9));
+  }
+  function dropBlock(){
+    if(!placement||ended)return;
+    const p=placement,b=p.b;
+    b.row=p.row;b.i=p.i;
+    setBody(b,b.mesh.position,b.mesh.quaternion);
+    world.addBody(b.body);b.body.wakeUp();
+    placement=null;
+    if(++slot===3){slot=0;top++;}
+    settling=2;say();
   }
   function checkCollapse(dt){
     if(ended||age<.8)return;
@@ -171,7 +173,7 @@ export function createJenga(host, status) {
     for(const b of blocks){
       if(b===placement?.b||b===drag?.b)continue;
       const p=b.body.position;
-      if((b.row>=2&&p.y<(b.row+.5)*STEP-.8)||Math.hypot(p.x,p.z)>3.5){falling=true;break;}
+      if((b.row>=1&&p.y<(b.row+.5)*STEP-.8)||Math.hypot(p.x,p.z)>3.5){falling=true;break;}
     }
     unstable=falling?unstable+dt:Math.max(0,unstable-dt*2);
     if(unstable>.16){ended=true;release();select(null);say();}
