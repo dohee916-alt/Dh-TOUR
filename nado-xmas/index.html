@@ -383,9 +383,9 @@ function centerStamp(g,i){const pts=pointsFor(i),xs=pts.map(p=>p[0]),ys=pts.map(
 function paintMetal(c,i,height=7,away=0){
  const g=c.getContext('2d'),p=new Path2D(cutterPaths[i%5]),pts=pointsFor(i);
  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.scale(2.48,2.48);centerStamp(g,i);
- const z=Math.max(.65,height),ox=-.24*z,oy=-z*.72;
+ const z=Math.max(0,height),ox=-.24*z,oy=-z*.72;
  // Contact shadow belongs to the lower edge, and grows softly as the cutter lifts.
- g.save();g.translate(.75+away*.14,1.05+away*.16);g.strokeStyle='rgba(73,46,21,.37)';g.lineWidth=1.8;g.shadowColor='rgba(64,39,17,.5)';g.shadowBlur=3+away*.75;g.stroke(p);g.restore();
+ g.save();g.translate(.75*Math.min(1,z/7)+away*.14,1.05*Math.min(1,z/7)+away*.16);g.strokeStyle='rgba(73,46,21,.37)';g.lineWidth=1.8;g.shadowColor='rgba(64,39,17,.5)';g.shadowBlur=3*Math.min(1,z/7)+away*.75;g.stroke(p);g.restore();
  g.save();g.translate(0,-away*.76);
  // Extruded sheet-metal wall: normals vary along the outline, so reflections follow the actual bends.
  const seg=[];for(let j=0;j<pts.length;j++){let a=pts[j],b=pts[(j+1)%pts.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;seg.push({a,b,nx:dy/l,ny:-dx/l,depth:(a[1]+b[1])/2})}
@@ -407,7 +407,7 @@ function cutterRaster(i,kind){
  const stroke=(color,width,dy=0,dx=0)=>{g.save();g.translate(dx,dy);g.strokeStyle=color;g.lineWidth=width;g.stroke(p);g.restore()};
  if(kind==='groove'){
    // Same exposed dough color inside and outside; only a narrow slit and its lit inner lip.
-   stroke('rgba(98,66,34,.18)',2.4,.35,.15);stroke('rgba(86,53,25,.82)',1.35,.08,.06);stroke('rgba(255,223,170,.75)',.85,.85,.3);
+   stroke('rgba(98,66,34,.18)',2.4,.35,.15);stroke('rgba(86,53,25,.82)',1.35,0,0);stroke('rgba(255,223,170,.75)',.85,.85,.3);
  }else{
    g.fillStyle='#fff';g.fill(p);doughPixels(c,2.48,2.3);if(kind==='baked'){g.save();g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-atop';g.fillStyle='#a65b242b';g.fillRect(0,0,192,192);g.restore();stroke('#9b5e3155',1.6)}
  }
@@ -455,7 +455,7 @@ async function stampButton(b,done,commit){
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
    await new Promise(resolve=>{const start=performance.now(),duration=done?380:660;
     function frame(now){let t=clamp01((now-start)/duration),z=7,away=0,opacity=1,g=0;
-     if(!done){if(t<.29){z=7-5.7*smooth(t/.29)}else if(t<.45){z=1.3;g=smooth((t-.29)/.16)}else{g=1;let lift=smooth((t-.45)/.55);z=1.3+5.7*lift;away=16*lift;opacity=1-smooth((t-.78)/.22)}}
+     if(!done){if(t<.29){z=7*(1-smooth(t/.29))}else if(t<.45){z=0;g=smooth((t-.29)/.16)}else{g=1;let lift=smooth((t-.45)/.55);z=7*lift;away=16*lift;opacity=1-smooth((t-.78)/.22)}}
      else{let arrive=smooth(t/.75);away=14*(1-arrive);opacity=smooth(t/.3);g=1-smooth((t-.58)/.42)}
      paintMetal(metal,i,z,away);metal.style.opacity=opacity;groove.style.opacity=g;
      if(t<1)requestAnimationFrame(frame);else resolve()
