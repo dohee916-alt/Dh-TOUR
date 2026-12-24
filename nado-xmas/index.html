@@ -375,7 +375,7 @@ function drawDough(){
  ctx.drawImage(doughPixels(mask,scale,4.5),0,0)
 }
 function pointsFor(i){
- i%=5;if(contourCache.has(i))return contourCache.get(i);
+ i%=cutterPaths.length;if(contourCache.has(i))return contourCache.get(i);
  const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',cutterPaths[i%cutterPaths.length]);const len=p.getTotalLength(),n=Math.ceil(len/.7),pts=[];
  for(let j=0;j<n;j++){const v=p.getPointAtLength(j/n*len);pts.push([v.x,v.y])}contourCache.set(i,pts);return pts
 }
