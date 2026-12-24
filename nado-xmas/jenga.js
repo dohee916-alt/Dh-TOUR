@@ -28,10 +28,10 @@ export function createJenga(host, status) {
     ctx.fillStyle='#d4ac7e';ctx.fillRect(0,0,c.width,c.height);
     for(let i=0;i<100;i++){ctx.strokeStyle='rgba(105,61,30,.07)';ctx.beginPath();ctx.moveTo(0,i*5);ctx.bezierCurveTo(500,i*5+5,1000,i*5-5,1536,i*5);ctx.stroke();}
     let body=m.body;if(m.id==='G4')body='이구동성 — '+shuffle(questions.slice(48))[0].body;
-    ctx.fillStyle='#422a18';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 65px sans-serif';
+    ctx.fillStyle='#422a18';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 65px AritaBuri, RIDIBatang, serif';
     const lines=[];let line='';for(const word of body.split(' ')){const next=line?line+' '+word:word;if(ctx.measureText(next).width>1370&&line){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);
     lines.forEach((v,i)=>ctx.fillText(v,768,235+(i-(lines.length-1)/2)*83));
-    ctx.font='30px sans-serif';ctx.fillText(typeof m.id==='number'?'#'+m.id:m.id==='G3'?'퀴즈 열기':'',768,455);
+    ctx.font='30px RIDIBatang, serif';ctx.fillText(typeof m.id==='number'?'#'+m.id:m.id==='G3'?'퀴즈 열기':'',768,455);
     const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
     const mesh=b.mesh,original=mesh.material,face=new THREE.MeshBasicMaterial({map:tex});const mats=original.slice();mats[3]=face;mesh.material=mats;mesh.castShadow=false;mesh.receiveShadow=false;reading={mesh,m,b,original,face,scale:mesh.scale.clone(),pos:mesh.position.clone(),q:mesh.quaternion.clone(),opened:false};
   }
