@@ -13,6 +13,13 @@ export function createJenga(host, status) {
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   host.replaceChildren(renderer.domElement);
+
+  const questions=["친구가 내 전남친과 사귄다면 어디까지 이해 가능?","바람피운 친구의 애인에게 알려준다 vs 모른 척한다.","외모는 이상형인데 대화가 재미없는 사람 vs 외모는 취향이 아닌데 대화가 잘 통하는 사람.","친구의 애인이 별로라면 솔직하게 말한다 vs 헤어질 때까지 기다린다.","나를 너무 사랑하는 사람 vs 내가 너무 사랑하는 사람, 누구와 결혼할까?","헤어진 연인과 친구로 지내는 게 가능할까?","애인이 전 애인의 사진을 간직하고 있다면?","결혼 상대의 과거 연애사를 전부 알기 vs 아예 모르기.","연애할 때 가장 정 떨어지는 행동은?","다시 만나도 괜찮을 것 같은 전 애인이 있는지.","객관적으로 별로인데도 끌렸던 사람은?","내가 생각하는 바람의 기준은?","얼굴, 몸매, 목소리 중 하나만 완벽한 이상형이라면?","잘생겼는데 키스를 못하는 사람 vs 평범한데 키스를 잘하는 사람.","사랑 없는 잠자리 vs 잠자리 없는 사랑.","잠자리 궁합이 안 맞으면 헤어질 수 있는지.","지금까지 경험한 가장 아찔했던 순간.","남들이 알면 의외라고 생각할 나의 취향.","본능적으로 섹시하다고 느끼는 행동.","좋아하는 사람에게 해봤던 가장 과감한 행동.","썸이나 연애 중 했던 가장 미친 짓.","아무에게도 들키지 않는다면 해보고 싶은 일.","전 애인에게 했던 말 중 가장 후회되는 말.","나에게 관심 있는 사람 알기 vs 나를 싫어하는 사람 알기.","처음 만났을 때 서로에 대해 했던 착각.","서로에게 서운했지만 말하지 않았던 일.","내가 만나온 사람 중 네가 가장 이해하지 못했던 사람.","서로의 연애 스타일에서 고쳐야 한다고 생각하는 점.","내가 유명해진다면 어떤 이유로 유명해질까?","서로 하루 동안 인생을 바꿔 산다면 가장 먼저 할 일.","손절하고 싶었지만 못 했던 친구가 있는지.","지금 생각하면 왜 친하게 지냈는지 모르겠는 사람.","친한 친구에게도 말하지 않는 고민이 있는지.","상대에게 가장 배우고 싶은 능력이나 성격.","우리 둘이 같이 살면 가장 먼저 싸울 이유.","지금까지 나에게 가장 잘해줬던 사람.","기억을 유지한 채 중학생으로 돌아갈 수 있다면?","돈 걱정이 평생 없다면 어떻게 살까?","원하는 삶을 살지만 평생 혼자 vs 사랑하는 사람과 평범하게 살기.","부모님의 삶에서 닮고 싶지 않은 부분.","어린 시절의 내가 지금의 나를 본다면?","다른 사람에게 인정받고 싶은 부분.","주변 사람들이 나에 대해 가장 크게 오해하는 것.","살면서 가장 불공평하다고 느낀 순간.","돈이 많아지면 가장 먼저 끊고 싶은 관계나 생활 방식.","30대 전에 반드시 경험하고 싶은 일.","나이가 들수록 확고해진 가치관.","지금 인생에서 가장 바꾸고 싶은 선택.","카톡 대화 전체 공개 vs 인터넷 검색 기록 전체 공개.","전남친들끼리 내 이야기 하기 vs 친구들끼리 내 이야기 하기.","모든 거짓말 알아채기 vs 내 거짓말을 아무도 알아채지 못하기.","친구와 10억 나눠 갖기 vs 혼자 7억 받기.","내 인생이 연애 리얼리티로 방송되기 vs 관찰 예능으로 방송되기.","10년 전 나에게 전화하기 vs 10년 후 나에게 전화하기.","평생 사진이 실물과 다르게 나오기 vs 녹음 목소리가 이상하게 나오기.","좋아하는 연예인과 하루 데이트 vs 1,000만 원 받기."].map((body,i)=>({id:i+1,body}));
+  const games=[{id:'G1',body:'훈민정음 — 젠가 종료까지 둘 다 외국어·외래어 금지. 위반하면 상대가 지적하기.'},{id:'G2',body:'끝말잇기 — 번갈아 3초 안에 답하기.'},{id:'G3',body:'노래 1초 듣고 맞히기 — 번갈아 퀴즈 풀기.',url:'https://www.youtube.com/results?search_query=노래+1초+듣고+맞히기+퀴즈'},{id:'G4',body:'이구동성 — 하나 둘 셋에 동시에 선택하기. 같은 답이 나오는지 확인!'}];
+  const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+  let deck=[],hunmin=false,missionPending=false;
+  const mission=document.createElement('div');mission.style.cssText='position:absolute;inset:auto 10px 10px;z-index:8;background:#e5c39a;color:#392619;padding:16px;border-radius:8px;box-shadow:0 3px 15px #0005;text-align:center';mission.hidden=true;host.append(mission);
+  function showMission(b){const m=b.mission;if(!m)return;missionPending=true;mission.replaceChildren();const label=document.createElement('small');label.textContent=typeof m.id==='number'?'질문 '+m.id:'게임';const p=document.createElement('p');p.style.cssText='font-size:17px;line-height:1.5;margin:8px 0;white-space:normal';p.textContent=m.body;if(m.id==='G1')hunmin=true;if(m.id==='G4')p.textContent+=' '+shuffle(questions.slice(48)).slice(0,3).map(q=>q.body).join(' / ');mission.append(label,p);if(m.url){const link=document.createElement('a');link.href=m.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='유튜브 퀴즈 열기';link.style.cssText='display:block;color:#392619;text-decoration:underline;margin:10px';mission.append(link);}const done=document.createElement('button');done.type='button';done.textContent='완료 · 블록 쌓기';done.style.cssText='min-height:44px;padding:8px 16px;background:#392619;color:white;border:0;border-radius:5px';done.onclick=()=>{missionPending=false;mission.hidden=true;b.mission=null;say();};mission.append(done);mission.hidden=false;}
   const canvas=renderer.domElement; canvas.style.touchAction='none'; canvas.style.display='block'; canvas.setAttribute('aria-label','젠가 블록 타워');
   const ambient=new THREE.HemisphereLight(0xfff3d9,0x6c594b,2.0); scene.add(ambient);
   const key=new THREE.DirectionalLight(0xfff0d6,2.5); key.position.set(-4,12,7); key.castShadow=true;
@@ -59,15 +66,16 @@ export function createJenga(host, status) {
   function addBlock(row,i){
     const mesh=new THREE.Mesh(geo,materials[(row*7+i*3)%materials.length]);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
     const body=new CANNON.Body({mass:.45,material:woodPhysics,shape:new CANNON.Box(new CANNON.Vec3(L/2,H/2,W/2)),linearDamping:.24,angularDamping:.36,sleepSpeedLimit:.055,sleepTimeLimit:.7});
-    const thickness=1+Math.sin(row*17+i*29)*.012;mesh.scale.y=thickness;body.shapes[0].halfExtents.y=H*thickness/2;body.shapes[0].updateConvexPolyhedronRepresentation();body.shapes[0].updateBoundingSphereRadius();body.updateBoundingRadius();body.updateMassProperties();const b={body,mesh,row,i};mesh.userData.block=b;blocks.push(b);
+    const thickness=1+Math.sin(row*17+i*29)*.012;mesh.scale.y=thickness;body.shapes[0].halfExtents.y=H*thickness/2;body.shapes[0].updateConvexPolyhedronRepresentation();body.shapes[0].updateBoundingSphereRadius();body.updateBoundingRadius();body.updateMassProperties();const b={body,mesh,row,i,mission:deck.pop()};mesh.userData.block=b;blocks.push(b);
     const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),row%2?Math.PI/2:0);
     setBody(b,location(row,i),q);world.addBody(body);
     return b;
   }
-  function say(){status.textContent=ended?'Player '+(player+1)+' 패배 · '+moves+'개 성공':placement?'Player '+(player+1)+' · 타워 위로 옮겨 손 떼기':settling?'Player '+(player+1)+' · 균형 확인':'Player '+(player+1)+' · '+moves+'개 성공';}
+  function say(){status.textContent=ended?'Player '+(player+1)+' 패배 · '+moves+'개 성공':placement?'Player '+(player+1)+' · 타워 위로 옮겨 손 떼기':settling?'Player '+(player+1)+' · 균형 확인':'Player '+(player+1)+' · '+moves+'개 성공';if(hunmin&&!ended)status.textContent+=' · 훈민정음 진행 중';}
   function select(b){selected=b;highlight.visible=!!b&&!ended;if(b){highlight.position.copy(b.mesh.position);highlight.quaternion.copy(b.mesh.quaternion);}}
   function reset(){
     for(const b of blocks)scene.remove(b.mesh);
+    deck=shuffle([...games,...shuffle(questions).slice(0,32)]);hunmin=false;missionPending=false;mission.hidden=true;
     blocks=[];makeWorld();player=0;moves=0;top=ROWS;slot=0;ended=false;placement=null;drag=null;settling=0;select(null);age=0;unstable=0;
     az=targetAz=.65;elev=targetElev=.16;center=3.65;viewHeight=10.3;
     for(let l=0;l<ROWS;l++)for(let i=0;i<3;i++)addBlock(l,i);
@@ -97,7 +105,7 @@ export function createJenga(host, status) {
     ray.setFromCamera(pointer,camera);return ray.intersectObjects(blocks.map(b=>b.mesh),false)[0]?.object.userData.block;
   }
   function start(e){
-    if(drag||!e.isPrimary)return;
+    if(drag||!e.isPrimary||missionPending)return;
     if(placement&&!ended){canvas.setPointerCapture(e.pointerId);drag={mode:'place',id:e.pointerId,x:e.clientX,y:e.clientY,origin:placement.goal.clone()};return;}
     const b=hit(e);
     canvas.setPointerCapture(e.pointerId);
@@ -168,7 +176,7 @@ export function createJenga(host, status) {
     const highest=Math.max(...blocks.filter(x=>x!==b).map(x=>x.body.position.y));
     to.y=Math.max(to.y,highest+H+.035);
     const destQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),row%2?Math.PI/2:0);
-    const goal=from.clone();placement={b,from,q,to,destQ,row,i,time:0,goal,minY:to.y-.3,depthMode:false};say();
+    const goal=from.clone();placement={b,from,q,to,destQ,row,i,time:0,goal,minY:to.y-.3,depthMode:false};showMission(b);say();
   }
   function placeStep(dt){
     if(!placement)return;
@@ -177,7 +185,7 @@ export function createJenga(host, status) {
     if(p.goal.y>=p.minY)m.quaternion.slerp(p.destQ,1-Math.exp(-dt*9));
   }
   function dropBlock(){
-    if(!placement||ended)return;
+    if(!placement||ended||missionPending)return;
     const p=placement,b=p.b;
     b.mesh.position.copy(p.goal);if(Math.hypot(p.goal.x-p.to.x,p.goal.z-p.to.z)<.45&&Math.abs(p.goal.y-p.to.y)<.8){b.mesh.position.x=THREE.MathUtils.lerp(p.goal.x,p.to.x,.35);b.mesh.position.z=THREE.MathUtils.lerp(p.goal.z,p.to.z,.35);b.mesh.position.y=Math.max(p.to.y,p.goal.y);b.mesh.quaternion.copy(p.destQ);}
     b.row=p.row;b.i=p.i;b.body.material=woodPhysics;b.body.type=CANNON.Body.DYNAMIC;b.body.updateMassProperties();
@@ -196,7 +204,7 @@ export function createJenga(host, status) {
       if((b.row>=1&&p.y<(b.row+.5)*STEP-.8)||Math.hypot(p.x,p.z)>3.5){falling=true;break;}
     }
     unstable=falling?unstable+dt:Math.max(0,unstable-dt*2);
-    if(unstable>.16){ended=true;release();select(null);say();}
+    if(unstable>.16){ended=true;missionPending=false;mission.hidden=true;release();select(null);say();}
   }
   function tick(now){
     if(!active)return;
