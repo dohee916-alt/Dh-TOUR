@@ -189,8 +189,17 @@ export function createJenga(host, status) {
     world.removeBody(b.body);drag=null;select(null);
     const row=top,i=[1,0,2][slot],to=location(row,i);
     const supports=blocks.filter(x=>x!==b&&x.row===row-1);
-    if(supports.length){const offsets=supports.map(x=>{const n=location(x.row,x.i);return {x:x.body.position.x-n.x,z:x.body.position.z-n.z};});to.x+=offsets.reduce((v,x)=>v+x.x,0)/offsets.length;to.z+=offsets.reduce((v,x)=>v+x.z,0)/offsets.length;to.y=Math.max(...supports.map(x=>x.body.position.y))+H+.012;}
+    const peers=blocks.filter(x=>x!==b&&x.row===row);
     const destQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),row%2?Math.PI/2:0);
+    if(peers.length){
+      const anchor=peers[0],aq=new THREE.Quaternion().copy(anchor.body.quaternion);
+      const lateral=new THREE.Vector3(0,0,(i-anchor.i)*P).applyQuaternion(aq);
+      to.copy(anchor.body.position).add(lateral);destQ.copy(aq);
+    }else if(supports.length){
+      const offsets=supports.map(x=>{const n=location(x.row,x.i);return {x:x.body.position.x-n.x,z:x.body.position.z-n.z};});
+      to.x+=offsets.reduce((v,x)=>v+x.x,0)/offsets.length;to.z+=offsets.reduce((v,x)=>v+x.z,0)/offsets.length;
+      to.y=Math.max(...supports.map(x=>x.body.position.y+x.body.shapes[0].halfExtents.y))+b.body.shapes[0].halfExtents.y+.003;
+    }
     const goal=from.clone();placement={b,from,q,to,destQ,row,i,time:0,goal,minY:to.y-.3,depthMode:false};showMission(b);say();
   }
   function placeStep(dt){
@@ -202,7 +211,7 @@ export function createJenga(host, status) {
   function dropBlock(){
     if(!placement||ended||missionPending)return;
     const p=placement,b=p.b;
-    b.mesh.position.copy(p.to);b.mesh.quaternion.copy(p.destQ);
+    const peers=blocks.filter(x=>x!==b&&x.row===p.row);if(peers.length){const anchor=peers[0],aq=new THREE.Quaternion().copy(anchor.body.quaternion);p.to.copy(anchor.body.position).add(new THREE.Vector3(0,0,(p.i-anchor.i)*P).applyQuaternion(aq));p.destQ.copy(aq);}b.mesh.position.copy(p.to);b.mesh.quaternion.copy(p.destQ);
     b.row=p.row;b.i=p.i;b.body.material=woodPhysics;b.body.type=CANNON.Body.DYNAMIC;b.body.updateMassProperties();
     setBody(b,b.mesh.position,b.mesh.quaternion);
     world.addBody(b.body);b.body.wakeUp();
