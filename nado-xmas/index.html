@@ -70,7 +70,7 @@ function shape(P){
    const factor=1-.27*contraction*clamp(r,0,1);
    q[0]*=factor;q[1]*=factor;
    // Layered paper has a shallow dome that rises as each side is pinched.
-   const all=clamp((P-WRAP)/5,0,1);const rise=mix(all,Math.min(1,bulge*.7),clamp(r*2,0,1));q[2]+=.32*rise*Math.pow(Math.max(0,1-r*r),.72);
+   const all=clamp((P-WRAP)/5,0,1);const rise=mix(all,Math.min(1,bulge*.7),clamp(r*2,0,1));q[2]+=.19*rise*Math.pow(Math.max(0,1-r*r),.72);
   }
   return q;
  });
@@ -102,7 +102,7 @@ function inkSide(P,i){const k=vertices[i].k;return k>=3&&P<1?frontSigns[k]:0;}
 function project(P,points,w,h){
  const zoom=smooth(clamp(P-WRAP,0,1));
  const scale=mix(Math.min(w*.45/reachX,h*.43/reachY,h*.115),Math.min(w*.40,h*.235),zoom);
- const a=mix(angle0,finalAngle,zoom),c=Math.cos(a),sn=Math.sin(a),tilt=.20*zoom;
+ const a=mix(angle0,finalAngle,zoom),c=Math.cos(a),sn=Math.sin(a),tilt=.12;
  return points.map(([x,y,z],i)=>{
   const k=vertices[i].k, layer=(k+1)*.012;
   return [(c*x-sn*y)*scale+w/2,((sn*x+c*y)*Math.cos(tilt)-z*Math.sin(tilt))*scale+h/2,(sn*x+c*y)*Math.sin(tilt)+z*Math.cos(tilt)+layer,scale];
@@ -129,7 +129,7 @@ function makeRenderer(cv){
  const shader=(type,source)=>{let sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh};
  const prog=gl.createProgram();
  gl.attachShader(prog,shader(gl.VERTEX_SHADER,'attribute vec3 pos;attribute vec3 normal;attribute vec2 uv;attribute float seam;attribute float inkSide;varying vec3 n;varying vec2 t;varying float foldEdge;varying float printedSide;void main(){n=normal;t=uv;foldEdge=seam;printedSide=inkSide;gl_Position=vec4(pos,1.);}'));
- gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 n;varying vec2 t;varying float foldEdge;varying float printedSide;uniform vec3 ink;uniform sampler2D paper;uniform sampler2D paperBack;void main(){vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;float lighting=.68+.34*max(0.,dot(N,normalize(vec3(-.48,.55,.68))))+.06*max(0.,dot(N,normalize(vec3(.7,-.3,.6))));bool printed=(gl_FrontFacing&&printedSide>.5)||(!gl_FrontFacing&&printedSide<-.5);vec3 tex=printed?texture2D(paper,t).rgb:texture2D(paperBack,t).rgb;gl_FragColor=vec4(ink*tex*1.12*lighting*(1.-.19*foldEdge)+vec3(.025)*pow(clamp(foldEdge,0.,1.),3.),1.);}'));
+ gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 n;varying vec2 t;varying float foldEdge;varying float printedSide;uniform vec3 ink;uniform sampler2D paper;uniform sampler2D paperBack;void main(){vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;float lighting=.84+.15*max(0.,dot(N,normalize(vec3(-.35,.45,.82))))+.025*max(0.,dot(N,normalize(vec3(.7,-.3,.6))));bool printed=(gl_FrontFacing&&printedSide>.5)||(!gl_FrontFacing&&printedSide<-.5);vec3 tex=printed?texture2D(paper,t).rgb:texture2D(paperBack,t).rgb;gl_FragColor=vec4(ink*tex*1.12*lighting*(1.-.045*foldEdge)+vec3(.008)*pow(clamp(foldEdge,0.,1.),3.),1.);}'));
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
  const buf=gl.createBuffer(),nb=gl.createBuffer(),ub=gl.createBuffer(),sb=gl.createBuffer(),fb=gl.createBuffer(),ib=gl.createBuffer(),tx=gl.createTexture(),back=gl.createTexture();
  const attr=(name,b,size,data,usage)=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,usage);let l=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,size,gl.FLOAT,false,0,0)};
@@ -161,7 +161,7 @@ function makeRenderer(cv){
    const m=(v0,v1,v2)=>[((v1-v0)*(C[1]-A[1])-(v2-v0)*(B[1]-A[1]))/det,((B[0]-A[0])*(v2-v0)-(C[0]-A[0])*(v1-v0))/det];
    const [xx,xy]=m(a[0],b[0],c[0]),[yx,yy]=m(a[1],b[1],c[1]);
    const n=unit(cross(sub([b[0]/b[3],-b[1]/b[3],b[2]],[a[0]/a[3],-a[1]/a[3],a[2]]),sub([c[0]/c[3],-c[1]/c[3],c[2]],[a[0]/a[3],-a[1]/a[3],a[2]])));
-   const shade=(.72+.28*Math.abs(dot(n,unit([-.48,.55,.68]))))*(1-.19*ids.reduce((sum,i)=>sum+crease(P,i),0)/3);
+   const shade=(.84+.16*Math.abs(dot(n,unit([-.35,.45,.82]))))*(1-.045*ids.reduce((sum,i)=>sum+crease(P,i),0)/3);
    ctx.save();ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.closePath();ctx.clip();
    ctx.fillStyle='rgb('+rgb.map(v=>Math.round(v*shade)).join(',')+')';ctx.fillRect(0,0,w,h);
    ctx.globalCompositeOperation='multiply';ctx.setTransform(xx,yx,xy,yy,a[0]-xx*A[0]-xy*A[1],a[1]-yx*A[0]-yy*A[1]);const sx=Math.max(0,Math.floor(Math.min(A[0],B[0],C[0]))),sy=Math.max(0,Math.floor(Math.min(A[1],B[1],C[1]))),sw=Math.min(texCanvas.width-sx,Math.max(1,Math.ceil(Math.max(A[0],B[0],C[0]))-sx)),sh=Math.min(texCanvas.height-sy,Math.max(1,Math.ceil(Math.max(A[1],B[1],C[1]))-sy));ctx.drawImage(faceTexture,sx,sy,sw,sh,sx,sy,sw,sh);ctx.restore();
