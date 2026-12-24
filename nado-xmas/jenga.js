@@ -64,7 +64,7 @@ export function createJenga(host, status) {
     setBody(b,location(row,i),q);world.addBody(body);
     return b;
   }
-  function say(){status.textContent=ended?'Player '+(player+1)+' 패배 · '+moves+'개 성공':placement?'Player '+(player+1)+' · 블록을 옮겨 놓기':settling?'Player '+(player+1)+' · 균형 확인':'Player '+(player+1)+' · '+moves+'개 성공';}
+  function say(){status.textContent=ended?'Player '+(player+1)+' 패배 · '+moves+'개 성공':placement?'Player '+(player+1)+' · 위로 드래그 · 놓기 버튼':settling?'Player '+(player+1)+' · 균형 확인':'Player '+(player+1)+' · '+moves+'개 성공';}
   function select(b){selected=b;highlight.visible=!!b&&!ended;if(b){highlight.position.copy(b.mesh.position);highlight.quaternion.copy(b.mesh.quaternion);}}
   function reset(){
     for(const b of blocks)scene.remove(b.mesh);
@@ -107,22 +107,22 @@ export function createJenga(host, status) {
     const p=b.mesh.position.clone(),a=p.clone().project(camera),z=p.clone().add(axis).project(camera),r=canvas.getBoundingClientRect();
     const screen=new THREE.Vector2((z.x-a.x)*r.width/2,-(z.y-a.y)*r.height/2);
     // The long axis is nearly head-on at some camera angles. Rotate the view instead of teleporting a block.
-    if(screen.length()<8){drag={mode:'orbit',id:e.pointerId,x:e.clientX,y:e.clientY,az:targetAz,el:targetElev};return;}
-    drag={mode:'block',id:e.pointerId,b,x:e.clientX,y:e.clientY,axis,screen,p,goal:0,moving:false};
+    
+    drag={mode:'block',id:e.pointerId,b,x:e.clientX,y:e.clientY,axis,screen,p,goal:0,side:new THREE.Vector3(),moving:false};
   }
   function move(e){
     const d=drag;if(!d||d.id!==e.pointerId)return;
     const dx=e.clientX-d.x,dy=e.clientY-d.y;
     if(d.released)return;
-    if(d.mode==='place'){const r=canvas.getBoundingClientRect(),scale=(camera.top-camera.bottom)/r.height;const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);placement.goal.copy(d.origin).addScaledVector(right,dx*scale);placement.goal.y=Math.max(H/2,Math.min(placement.minY+2,d.origin.y-dy*scale));return;}
+    if(d.mode==='place'){const r=canvas.getBoundingClientRect(),scale=(camera.top-camera.bottom)/r.height;const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);placement.goal.copy(d.origin).addScaledVector(right,dx*scale);const depth=new THREE.Vector3(Math.sin(az),0,Math.cos(az));if(e.shiftKey||placement.depthMode){placement.goal.copy(d.origin).addScaledVector(right,dx*scale).addScaledVector(depth,-dy*scale);return;}placement.goal.y=Math.max(H/2,Math.min(placement.minY+2,d.origin.y-dy*scale));return;}
     if(d.mode==='orbit'){targetAz=d.az-dx*.009;targetElev=Math.max(.06,Math.min(.48,d.el+dy*.004));return;}
-    const along=(dx*d.screen.x+dy*d.screen.y)/d.screen.lengthSq();
+    const along=(dx*d.screen.x+dy*d.screen.y)/Math.max(64,d.screen.lengthSq());
     if(!d.moving){
       if(Math.hypot(dx,dy)<5)return;
       d.moving=true;d.b.body.material=slidePhysics;d.b.body.type=CANNON.Body.KINEMATIC;d.b.body.updateMassProperties();d.b.body.wakeUp();
       for(const b of blocks)if(b.row>=d.b.row-1)b.body.wakeUp();
     }
-    d.goal=Math.max(-5.5,Math.min(5.5,along*1.45));
+    d.goal=Math.max(-5.5,Math.min(5.5,along*1.45));const scale=(camera.top-camera.bottom)/canvas.clientHeight;const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);d.side.copy(right.multiplyScalar(dx*scale).addScaledVector(up,-dy*scale));d.side.addScaledVector(d.axis,-d.side.dot(d.axis));if(d.side.length()>.24)d.side.setLength(.24);
   }
   function release(){
     const d=drag;drag=null;
@@ -130,12 +130,12 @@ export function createJenga(host, status) {
       d.b.body.material=woodPhysics;d.b.body.type=CANNON.Body.DYNAMIC;d.b.body.updateMassProperties();d.b.body.velocity.setZero();d.b.body.angularVelocity.setZero();d.b.body.wakeUp();
     }
   }
-  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;if(e.type==='pointerup'&&placement&&placement.goal.y>=placement.minY&&Math.hypot(placement.goal.x,placement.goal.z)<2.3)dropBlock();return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){d.released=true;d.until=performance.now()+450;return;}if(d.released&&e.type==='lostpointercapture')return;if(d.released&&e.type==='lostpointercapture')return;release();}
+  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){d.released=true;d.until=performance.now()+450;return;}if(d.released&&e.type==='lostpointercapture')return;if(d.released&&e.type==='lostpointercapture')return;release();}
   function pullStep(dt){
     const d=drag;if(!d||d.mode!=='block'||!d.moving||ended)return;
     
     const b=d.b,body=b.body;
-    const target=d.p.clone().addScaledVector(d.axis,d.goal);
+    const target=d.p.clone().addScaledVector(d.axis,d.goal).add(d.side);
     const delta=target.sub(new THREE.Vector3(body.position.x,body.position.y,body.position.z));if(d.released&&delta.length()<.025){release();return;}
     const speed=4+((b.row*7+b.i*3)%5)*1.1;if(delta.length()>speed*dt)delta.setLength(speed*dt);body.velocity.set(delta.x/dt,delta.y/dt,delta.z/dt);body.angularVelocity.setZero();
     const nominal=location(b.row,b.i);
@@ -150,7 +150,7 @@ export function createJenga(host, status) {
     const highest=Math.max(...blocks.filter(x=>x!==b).map(x=>x.body.position.y));
     to.y=Math.max(to.y,highest+H+.035);
     const destQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),row%2?Math.PI/2:0);
-    const goal=from.clone();placement={b,from,q,to,destQ,row,i,time:0,goal,minY:to.y-.3};say();
+    const goal=from.clone();placement={b,from,q,to,destQ,row,i,time:0,goal,minY:to.y-.3,depthMode:false};say();
   }
   function placeStep(dt){
     if(!placement)return;
@@ -192,5 +192,5 @@ export function createJenga(host, status) {
   new ResizeObserver(resize).observe(host);
   const resume=()=>{if(active)return;active=true;resize();last=performance.now();frame=requestAnimationFrame(tick);};
   const pause=()=>{active=false;cancelAnimationFrame(frame);release();};
-  reset();return {reset,rotate,resume,pause};
+  const controls=document.createElement('div');controls.style.cssText='position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:8px;z-index:5';const depthBtn=document.createElement('button'),dropBtn=document.createElement('button');depthBtn.textContent='앞뒤 이동';dropBtn.textContent='놓기';for(const btn of [depthBtn,dropBtn]){btn.type='button';btn.style.cssText='padding:10px 16px;min-height:44px';controls.append(btn);}host.append(controls);controls.hidden=true;depthBtn.onclick=()=>{if(placement){placement.depthMode=!placement.depthMode;depthBtn.textContent=placement.depthMode?'상하 이동':'앞뒤 이동';}};dropBtn.onclick=()=>{if(placement)dropBlock();};const sync=()=>{controls.style.display=placement&&!ended?'flex':'none';};const observer=new MutationObserver(sync);observer.observe(status,{childList:true,characterData:true,subtree:true});reset();sync();return {reset,rotate,resume,pause};
 }
