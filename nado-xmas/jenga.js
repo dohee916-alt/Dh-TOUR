@@ -114,7 +114,25 @@ export function createJenga(host, status) {
     const d=drag;if(!d||d.id!==e.pointerId)return;
     const dx=e.clientX-d.x,dy=e.clientY-d.y;
     if(d.released)return;
-    if(d.mode==='place'){const r=canvas.getBoundingClientRect(),scale=(camera.top-camera.bottom)/r.height;const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);placement.goal.copy(d.origin).addScaledVector(right,dx*scale);const depth=new THREE.Vector3(Math.sin(az),0,Math.cos(az));if(e.shiftKey||placement.depthMode){placement.goal.copy(d.origin).addScaledVector(right,dx*scale).addScaledVector(depth,-dy*scale);return;}placement.goal.y=Math.max(H/2,Math.min(placement.minY+2,d.origin.y-dy*scale));return;}
+    if(d.mode==='place'){
+      const p=placement,r=canvas.getBoundingClientRect();
+      pointer.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);
+      ray.setFromCamera(pointer,camera);
+      const plane=new THREE.Plane(new THREE.Vector3(0,1,0),-p.to.y);
+      const target=new THREE.Vector3();
+      const topScreen=p.to.clone().project(camera);
+      const sx=(topScreen.x+1)*r.width/2+r.left,sy=(1-topScreen.y)*r.height/2+r.top;
+      const scale=(camera.top-camera.bottom)/r.height;
+      const near=Math.hypot(e.clientX-sx,e.clientY-sy)<2.8/scale;
+      if(near&&ray.ray.intersectPlane(plane,target)){
+        p.goal.set(THREE.MathUtils.clamp(target.x,-1.65,1.65),p.to.y+.12,THREE.MathUtils.clamp(target.z,-1.65,1.65));p.ready=true;
+      }else{
+        const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
+        p.goal.copy(d.origin).addScaledVector(right,dx*scale);
+        p.goal.y=Math.max(H/2,Math.min(p.to.y+1.5,d.origin.y-dy*scale));p.ready=false;
+      }
+      return;
+    }
     if(d.mode==='orbit'){targetAz=d.az-dx*.009;targetElev=Math.max(.06,Math.min(.48,d.el+dy*.004));return;}
     const along=(dx*d.screen.x+dy*d.screen.y)/Math.max(64,d.screen.lengthSq());
     if(!d.moving){
@@ -130,7 +148,7 @@ export function createJenga(host, status) {
       d.b.body.material=woodPhysics;d.b.body.type=CANNON.Body.DYNAMIC;d.b.body.updateMassProperties();d.b.body.velocity.setZero();d.b.body.angularVelocity.setZero();d.b.body.wakeUp();
     }
   }
-  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;if(e.type==='pointerup'&&placement){const p=placement;const highest=Math.max(...blocks.filter(b=>b!==p.b).map(b=>b.body.position.y));if(Math.abs(p.goal.x)<1.8&&Math.abs(p.goal.z)<1.8&&p.goal.y>=highest+H-.45&&p.goal.y<=highest+H+1.5){p.goal.y=highest+H+.025;dropBlock();}}return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){d.released=true;d.until=performance.now()+450;return;}if(d.released&&e.type==='lostpointercapture')return;if(d.released&&e.type==='lostpointercapture')return;release();}
+  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;if(e.type==='pointerup'&&placement?.ready)dropBlock();return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){d.released=true;d.until=performance.now()+450;return;}if(d.released&&e.type==='lostpointercapture')return;if(d.released&&e.type==='lostpointercapture')return;release();}
   function pullStep(dt){
     const d=drag;if(!d||d.mode!=='block'||!d.moving||ended)return;
     
@@ -192,5 +210,5 @@ export function createJenga(host, status) {
   new ResizeObserver(resize).observe(host);
   const resume=()=>{if(active)return;active=true;resize();last=performance.now();frame=requestAnimationFrame(tick);};
   const pause=()=>{active=false;cancelAnimationFrame(frame);release();};
-  const controls=document.createElement('div');controls.style.cssText='position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:8px;z-index:5';const depthBtn=document.createElement('button'),dropBtn=document.createElement('button');depthBtn.textContent='앞뒤 이동';dropBtn.textContent='놓기';for(const btn of [depthBtn,dropBtn]){btn.type='button';btn.style.cssText='padding:10px 16px;min-height:44px';if(btn!==dropBtn)controls.append(btn);}host.append(controls);controls.hidden=true;depthBtn.onclick=()=>{if(placement){placement.depthMode=!placement.depthMode;depthBtn.textContent=placement.depthMode?'상하 이동':'앞뒤 이동';}};dropBtn.onclick=()=>{if(placement)dropBlock();};const sync=()=>{controls.style.display=placement&&!ended?'flex':'none';};const observer=new MutationObserver(sync);observer.observe(status,{childList:true,characterData:true,subtree:true});reset();sync();return {reset,rotate,resume,pause};
+  const controls=document.createElement('div');controls.style.cssText='position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:8px;z-index:5';const depthBtn=document.createElement('button'),dropBtn=document.createElement('button');depthBtn.textContent='앞뒤 이동';dropBtn.textContent='놓기';for(const btn of [depthBtn,dropBtn]){btn.type='button';btn.style.cssText='padding:10px 16px;min-height:44px';}host.append(controls);controls.hidden=true;depthBtn.onclick=()=>{if(placement){placement.depthMode=!placement.depthMode;depthBtn.textContent=placement.depthMode?'상하 이동':'앞뒤 이동';}};dropBtn.onclick=()=>{if(placement)dropBlock();};const sync=()=>{controls.style.display='none';};const observer=new MutationObserver(sync);observer.observe(status,{childList:true,characterData:true,subtree:true});reset();sync();return {reset,rotate,resume,pause};
 }
