@@ -114,7 +114,7 @@ export function createJenga(host, status) {
     const d=drag;if(!d||d.id!==e.pointerId)return;
     const dx=e.clientX-d.x,dy=e.clientY-d.y;
     if(d.released)return;
-    if(d.mode==='place'){const r=canvas.getBoundingClientRect(),scale=(camera.top-camera.bottom)/r.height;const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);placement.goal.copy(d.origin).addScaledVector(right,dx*scale);placement.goal.y=Math.max(placement.minY,Math.min(placement.minY+2,d.origin.y-dy*scale));return;}
+    if(d.mode==='place'){const r=canvas.getBoundingClientRect(),scale=(camera.top-camera.bottom)/r.height;const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);placement.goal.copy(d.origin).addScaledVector(right,dx*scale);placement.goal.y=Math.max(H/2,Math.min(placement.minY+2,d.origin.y-dy*scale));return;}
     if(d.mode==='orbit'){targetAz=d.az-dx*.009;targetElev=Math.max(.06,Math.min(.48,d.el+dy*.004));return;}
     const along=(dx*d.screen.x+dy*d.screen.y)/d.screen.lengthSq();
     if(!d.moving){
@@ -130,7 +130,7 @@ export function createJenga(host, status) {
       d.b.body.material=woodPhysics;d.b.body.type=CANNON.Body.DYNAMIC;d.b.body.updateMassProperties();d.b.body.velocity.setZero();d.b.body.angularVelocity.setZero();d.b.body.wakeUp();
     }
   }
-  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;if(e.type==='pointerup')dropBlock();return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){release();return;}if(d.released&&e.type==='lostpointercapture')return;release();}
+  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;if(e.type==='pointerup'&&placement&&placement.goal.y>=placement.minY&&Math.hypot(placement.goal.x,placement.goal.z)<2.3)dropBlock();return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){release();return;}if(d.released&&e.type==='lostpointercapture')return;release();}
   function pullStep(dt){
     const d=drag;if(!d||d.mode!=='block'||!d.moving||ended)return;
     const b=d.b,body=b.body;
@@ -149,17 +149,18 @@ export function createJenga(host, status) {
     const highest=Math.max(...blocks.filter(x=>x!==b).map(x=>x.body.position.y));
     to.y=Math.max(to.y,highest+H+.035);
     const destQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),row%2?Math.PI/2:0);
-    const goal=from.clone();goal.y=to.y+1.1;placement={b,from,q,to,destQ,row,i,time:0,goal,minY:to.y-.3};say();
+    const goal=from.clone();placement={b,from,q,to,destQ,row,i,time:0,goal,minY:to.y-.3};say();
   }
   function placeStep(dt){
     if(!placement)return;
     const p=placement,m=p.b.mesh;
     m.position.lerp(p.goal,1-Math.exp(-dt*12));
-    m.quaternion.slerp(p.destQ,1-Math.exp(-dt*9));
+    if(p.goal.y>=p.minY)m.quaternion.slerp(p.destQ,1-Math.exp(-dt*9));
   }
   function dropBlock(){
     if(!placement||ended)return;
     const p=placement,b=p.b;
+    b.mesh.position.copy(p.goal);
     b.row=p.row;b.i=p.i;
     setBody(b,b.mesh.position,b.mesh.quaternion);
     world.addBody(b.body);b.body.wakeUp();
