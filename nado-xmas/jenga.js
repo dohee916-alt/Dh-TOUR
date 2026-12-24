@@ -122,7 +122,7 @@ export function createJenga(host, status) {
       d.moving=true;d.b.body.wakeUp();
       for(const b of blocks)if(b.row>=d.b.row-1)b.body.wakeUp();
     }
-    d.goal=Math.max(-3.75,Math.min(3.75,along));
+    d.goal=Math.max(-5.5,Math.min(5.5,along*1.45));
   }
   function release(){
     const d=drag;drag=null;
@@ -130,19 +130,20 @@ export function createJenga(host, status) {
       d.b.body.material=woodPhysics;d.b.body.type=CANNON.Body.DYNAMIC;d.b.body.updateMassProperties();d.b.body.velocity.setZero();d.b.body.angularVelocity.setZero();d.b.body.wakeUp();
     }
   }
-  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;if(e.type==='pointerup'&&placement&&placement.goal.y>=placement.minY&&Math.hypot(placement.goal.x,placement.goal.z)<2.3)dropBlock();return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){release();return;}if(d.released&&e.type==='lostpointercapture')return;release();}
+  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;if(e.type==='pointerup'&&placement&&placement.goal.y>=placement.minY&&Math.hypot(placement.goal.x,placement.goal.z)<2.3)dropBlock();return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){d.released=true;d.until=performance.now()+450;return;}if(d.released&&e.type==='lostpointercapture')return;if(d.released&&e.type==='lostpointercapture')return;release();}
   function pullStep(dt){
     const d=drag;if(!d||d.mode!=='block'||!d.moving||ended)return;
+    if(d.released&&performance.now()>d.until){release();return;}
     const b=d.b,body=b.body;
     const target=d.p.clone().addScaledVector(d.axis,d.goal);
     const delta=target.sub(new THREE.Vector3(body.position.x,body.position.y,body.position.z));
-    const velocity=new THREE.Vector3(body.velocity.x,body.velocity.y,body.velocity.z);const force=delta.multiplyScalar(24).addScaledVector(velocity,-4);if(force.length()>32)force.setLength(32);body.applyForce(new CANNON.Vec3(force.x,force.y,force.z),new CANNON.Vec3(0,.12,0));
+    const velocity=new THREE.Vector3(body.velocity.x,body.velocity.y,body.velocity.z);const error=delta.dot(d.axis),speed=velocity.dot(d.axis);const magnitude=Math.max(-110,Math.min(110,error*85-speed*9));const force=d.axis.clone().multiplyScalar(magnitude);body.wakeUp();body.applyForce(new CANNON.Vec3(force.x,force.y,force.z),new CANNON.Vec3(0,0,0));
     const nominal=location(b.row,b.i);
     const offset=new THREE.Vector3(body.position.x,body.position.y,body.position.z).sub(nominal);
     if(Math.abs(offset.dot(d.axis))>L+.12)beginPlacement(b);
   }
   function beginPlacement(b){
-    const from=b.mesh.position.clone(),q=b.mesh.quaternion.clone();
+    const from=new THREE.Vector3(b.body.position.x,b.body.position.y,b.body.position.z),q=b.mesh.quaternion.clone();
     world.removeBody(b.body);drag=null;select(null);
     const row=top,i=[1,0,2][slot],to=location(row,i);
     const supports=blocks.filter(x=>x!==b&&x.row===row-1);if(supports.length){to.x+=supports.reduce((v,x)=>v+x.body.position.x,0)/supports.length;to.z+=supports.reduce((v,x)=>v+x.body.position.z,0)/supports.length;}
