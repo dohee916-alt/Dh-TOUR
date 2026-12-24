@@ -149,7 +149,7 @@ export function createJenga(host, status) {
       const scale=(camera.top-camera.bottom)/r.height;
       const near=Math.abs(e.clientX-sx)<3.8/scale&&e.clientY<sy+1.6/scale;
       if(near){if(!ray.ray.intersectPlane(plane,target))target.copy(p.to);
-        const offset=target.clone().sub(p.to);offset.y=0;if(offset.length()>.45)offset.setLength(.45);p.goal.copy(p.to).addScaledVector(offset,.65);p.goal.y=p.to.y+.06;p.ready=true;
+        const offset=target.clone().sub(p.to);offset.y=0;if(offset.length()>.45)offset.setLength(.45);p.goal.copy(p.to);p.ready=true;
       }else{
         const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
         p.goal.copy(d.origin).addScaledVector(right,dx*scale);
@@ -188,9 +188,8 @@ export function createJenga(host, status) {
     const from=new THREE.Vector3(b.body.position.x,b.body.position.y,b.body.position.z),q=b.mesh.quaternion.clone();
     world.removeBody(b.body);drag=null;select(null);
     const row=top,i=[1,0,2][slot],to=location(row,i);
-    const supports=blocks.filter(x=>x!==b&&x.row===row-1);if(supports.length){to.x+=supports.reduce((v,x)=>v+x.body.position.x,0)/supports.length;to.z+=supports.reduce((v,x)=>v+x.body.position.z,0)/supports.length;}
-    const highest=Math.max(...blocks.filter(x=>x!==b).map(x=>x.body.position.y));
-    to.y=Math.max(to.y,highest+H+.035);
+    const supports=blocks.filter(x=>x!==b&&x.row===row-1);
+    if(supports.length){const offsets=supports.map(x=>{const n=location(x.row,x.i);return {x:x.body.position.x-n.x,z:x.body.position.z-n.z};});to.x+=offsets.reduce((v,x)=>v+x.x,0)/offsets.length;to.z+=offsets.reduce((v,x)=>v+x.z,0)/offsets.length;to.y=Math.max(...supports.map(x=>x.body.position.y))+H+.012;}
     const destQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),row%2?Math.PI/2:0);
     const goal=from.clone();placement={b,from,q,to,destQ,row,i,time:0,goal,minY:to.y-.3,depthMode:false};showMission(b);say();
   }
@@ -203,7 +202,7 @@ export function createJenga(host, status) {
   function dropBlock(){
     if(!placement||ended||missionPending)return;
     const p=placement,b=p.b;
-    b.mesh.position.copy(p.goal);if(Math.hypot(p.goal.x-p.to.x,p.goal.z-p.to.z)<.45&&Math.abs(p.goal.y-p.to.y)<.8){b.mesh.position.x=THREE.MathUtils.lerp(p.goal.x,p.to.x,.35);b.mesh.position.z=THREE.MathUtils.lerp(p.goal.z,p.to.z,.35);b.mesh.position.y=Math.max(p.to.y,p.goal.y);b.mesh.quaternion.copy(p.destQ);}
+    b.mesh.position.copy(p.to);b.mesh.quaternion.copy(p.destQ);
     b.row=p.row;b.i=p.i;b.body.material=woodPhysics;b.body.type=CANNON.Body.DYNAMIC;b.body.updateMassProperties();
     setBody(b,b.mesh.position,b.mesh.quaternion);
     world.addBody(b.body);b.body.wakeUp();
