@@ -31,7 +31,7 @@ export function createJenga(host, status) {
     ctx.fillStyle='#422a18';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 65px sans-serif';
     const lines=[];let line='';for(const word of body.split(' ')){const next=line?line+' '+word:word;if(ctx.measureText(next).width>1370&&line){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);
     lines.forEach((v,i)=>ctx.fillText(v,768,235+(i-(lines.length-1)/2)*83));
-    ctx.font='30px sans-serif';ctx.fillText(typeof m.id==='number'?'#'+m.id:m.id==='G3'?'퀴즈 열기 · 다시 누르면 쌓기':'누르면 쌓기',768,455);
+    ctx.font='30px sans-serif';ctx.fillText(typeof m.id==='number'?'#'+m.id:m.id==='G3'?'퀴즈 열기':'',768,455);
     const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
     const mesh=b.mesh,original=mesh.material,face=new THREE.MeshBasicMaterial({map:tex});const mats=original.slice();mats[3]=face;mesh.material=mats;mesh.castShadow=false;mesh.receiveShadow=false;reading={mesh,m,b,original,face,scale:mesh.scale.clone(),pos:mesh.position.clone(),q:mesh.quaternion.clone(),opened:false};
   }
@@ -87,7 +87,7 @@ export function createJenga(host, status) {
     setBody(b,location(row,i),q);world.addBody(body);
     return b;
   }
-  function say(){status.textContent=ended?'Player '+(player+1)+' 패배 · '+moves+'개 성공':placement?'Player '+(player+1)+(missionPending?' · 블록 뒷면 확인':' · 타워 위로 옮겨 손 떼기'):settling?'Player '+(player+1)+' · 균형 확인':'Player '+(player+1)+' · '+moves+'개 성공';if(hunmin&&!ended)status.textContent+=' · 훈민정음 진행 중';}
+  function say(){status.textContent=ended?'Player '+(player+1)+' 패배 · '+moves+'개 성공':placement?'Player '+(player+1):settling?'Player '+(player+1):'Player '+(player+1)+' · '+moves+'개 성공';if(hunmin&&!ended)status.textContent+=' · 훈민정음 진행 중';}
   function select(b){selected=b;highlight.visible=!!b&&!ended;if(b){highlight.position.copy(b.mesh.position);highlight.quaternion.copy(b.mesh.quaternion);}}
   function reset(){
     clearReading();for(const b of blocks)scene.remove(b.mesh);
