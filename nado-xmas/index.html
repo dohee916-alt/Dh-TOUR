@@ -604,7 +604,7 @@ function shape(P){
    const factor=1-.27*contraction*clamp(r,0,1);
    q[0]*=factor;q[1]*=factor;
    // Layered paper has a shallow dome that rises as each side is pinched.
-   const all=clamp((P-WRAP)/5,0,1);const rise=mix(all,Math.min(1,bulge*.7),clamp(r*2,0,1));q[2]+=.38*rise*Math.pow(Math.max(0,1-r*r),.65);
+   const all=clamp((P-WRAP)/5,0,1);const rise=mix(all,Math.min(1,bulge*.7),clamp(r*2,0,1));q[2]+=.28*rise*Math.pow(Math.max(0,1-r*r),.85);
   }
   return q;
  });
@@ -622,7 +622,7 @@ const left=Math.min(...flat.map(p=>p[0])),right=Math.max(...flat.map(p=>p[0])),t
 flat.forEach((p,i)=>{tex[i*2]=(p[0]-left)/(right-left);tex[i*2+1]=(p[1]-top)/(bottom-top)});
 const tailMid=(flat[3*stride][1]+flat[3*stride+edgeIndex][1])/2;
 const textY=(tailMid-top)/(bottom-top);
-function crease(P,i){const k=vertices[i].k,x=(i%stride)%(GRID+1)/GRID;const left=k<3?1:smooth(clamp(P-(k-3),0,1)),right=k<2?1:smooth(clamp(P-(k-2),0,1));const q=vertices[i].p,r=Math.hypot(q[0],q[1]),a=Math.atan2(q[1],q[0]);const edgeRadius=Math.cos(Math.PI/5)/Math.cos(((a+Math.PI/2+Math.PI/5+TAU)% (TAU/5))-Math.PI/5);const rim=smooth(clamp((r/edgeRadius-.72)/.28,0,1))*smooth(clamp((P-WRAP)/5,0,1));return Math.max(rim,left*Math.exp(-x*24)*(1-.75*smooth(clamp((P-WRAP)/5,0,1))),right*Math.exp(-(1-x)*24)*(1-.75*smooth(clamp((P-WRAP)/5,0,1))));}
+function crease(P,i){const k=vertices[i].k,x=(i%stride)%(GRID+1)/GRID;const left=k<3?1:smooth(clamp(P-(k-3),0,1)),right=k<2?1:smooth(clamp(P-(k-2),0,1));return Math.max(left*Math.exp(-x*24),right*Math.exp(-(1-x)*24))*(1-.65*smooth(clamp((P-WRAP)/5,0,1)));}
 // The viewing frame stays fixed while the strip wraps. Only the paper moves.
 const ca=Math.cos(angle0),sa=Math.sin(angle0);
 let reachX=1,reachY=1;
@@ -661,7 +661,7 @@ function makeRenderer(cv){
  const shader=(type,source)=>{let sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh};
  const prog=gl.createProgram();
  gl.attachShader(prog,shader(gl.VERTEX_SHADER,'attribute vec3 pos;attribute vec3 normal;attribute vec2 uv;attribute float seam;attribute float inkSide;attribute float panelId;varying float panel;varying vec3 n;varying vec2 t;varying float foldEdge;varying float printedSide;void main(){panel=panelId;n=normal;t=uv;foldEdge=seam;printedSide=inkSide;gl_Position=vec4(pos,1.);}'));
- gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,'precision highp float;varying float panel;varying vec3 n;varying vec2 t;varying float foldEdge;varying float printedSide;uniform vec3 ink;uniform sampler2D paper;uniform sampler2D paperBack;uniform sampler2D depthMap;uniform vec2 resolution;uniform bool depthPass;void main(){if(depthPass){gl_FragColor=vec4(floor(gl_FragCoord.z*255.)/255.,fract(gl_FragCoord.z*255.),panel/255.,1.);return;}vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;float lighting=.84+.13*max(0.,dot(N,normalize(vec3(-.55,.65,.65))))+.03*max(0.,dot(N,normalize(vec3(.7,-.3,.6))));bool printed=(gl_FrontFacing&&printedSide>.5)||(!gl_FrontFacing&&printedSide<-.5);vec3 tex=printed?texture2D(paper,t).rgb:texture2D(paperBack,t).rgb;float shadow=0.;gl_FragColor=vec4((ink*tex*1.12*lighting*(1.-.32*foldEdge)+vec3(.018)*pow(clamp(foldEdge,0.,1.),3.))*(1.-.65*shadow),1.);}'));
+ gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,'precision highp float;varying float panel;varying vec3 n;varying vec2 t;varying float foldEdge;varying float printedSide;uniform vec3 ink;uniform sampler2D paper;uniform sampler2D paperBack;uniform sampler2D depthMap;uniform vec2 resolution;uniform bool depthPass;void main(){if(depthPass){gl_FragColor=vec4(floor(gl_FragCoord.z*255.)/255.,fract(gl_FragCoord.z*255.),panel/255.,1.);return;}vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;float lighting=.66+.30*max(0.,dot(N,normalize(vec3(-.45,.55,.8))))+.08*max(0.,dot(N,normalize(vec3(.7,-.3,.6))));bool printed=(gl_FrontFacing&&printedSide>.5)||(!gl_FrontFacing&&printedSide<-.5);vec3 tex=printed?texture2D(paper,t).rgb:texture2D(paperBack,t).rgb;float shadow=0.;gl_FragColor=vec4((ink*tex*1.12*lighting*(1.-.32*foldEdge)+vec3(.018)*pow(clamp(foldEdge,0.,1.),3.))*(1.-.65*shadow),1.);}'));
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
  const buf=gl.createBuffer(),nb=gl.createBuffer(),ub=gl.createBuffer(),sb=gl.createBuffer(),fb=gl.createBuffer(),pb=gl.createBuffer(),ib=gl.createBuffer(),tx=gl.createTexture(),back=gl.createTexture();
  const attr=(name,b,size,data,usage)=>{gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,usage);let l=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,size,gl.FLOAT,false,0,0)};
