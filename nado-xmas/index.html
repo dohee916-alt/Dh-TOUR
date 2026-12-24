@@ -56,6 +56,17 @@ dialog{background:var(--paper);color:var(--forest)!important;border:1px solid va
 .stop .cookie,.stop .cookie.cut{overflow:visible}
 #cookies img.raw-cookie,.tray img.raw-cookie{width:100%;height:100%;object-fit:contain;filter:drop-shadow(1px 2px 1px #080c1655)}
 .stop{border-bottom-color:#73502f23}
+/* Shared row axes and centered stamp silhouettes. */
+.dough{padding:30px clamp(22px,5vw,56px)!important}
+.dough-surface{inset:-12px -12px -14px;width:calc(100% + 24px);height:calc(100% + 26px)}
+.stop{grid-template-columns:96px minmax(0,1fr) 58px;column-gap:14px;min-height:84px;padding:12px 0;align-items:center}
+.stop>span{align-self:center;line-height:1.4}
+.stop>div{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0}
+.stop>div br,.stop small:empty{display:none}
+.stop b,.stop>button:not(.cookie){line-height:1.4;margin:0;min-height:0}
+.stop .cookie,.stop .cookie.cut{justify-self:center;align-self:center;width:58px;height:58px}
+.stop .cookie canvas,.stop .cookie img{display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none}
+@media(max-width:480px){.dough{padding:24px 17px!important}.stop{grid-template-columns:59px minmax(0,1fr) 52px;column-gap:8px;min-height:76px}.stop .cookie,.stop .cookie.cut{width:52px;height:52px}}
 </style><header><small>DECEMBER 25</small><h1>NADO-Xmas</h1></header><nav><a href="#prep">준비</a><a href="#day">일정</a><a href="#oven">오븐</a><a href="#house">쿠키 하우스</a></nav><main><div class="stagebar"><button id="backStage" onclick="goStage(stage-1)" aria-label="이전 단계">‹</button><span id="stageLabel"></span><button id="nextStage" onclick="goStage(stage+1)" aria-label="다음 단계">›</button></div><section id="prep"><h2>01. 준비</h2><div id="checks"></div><div id="ingredients"></div><button onclick="mix()">반죽 섞고 밀기</button><p id="mixstatus"></p></section><section id="day"><h2>02. 일정</h2><div class="dough"><canvas class="dough-surface" aria-hidden="true"></canvas><div id="stops"></div><div id="activities"><div class="stop"><span></span><button onclick="openActivity(0)">젠가</button><button class="cookie" id="activityCut0" onclick="toggleActivity(0)" aria-label="완료 여부 변경"></button></div><div class="stop"><span></span><button onclick="openActivity(1)">이상형 발표</button><button class="cookie" id="activityCut1" onclick="toggleActivity(1)" aria-label="완료 여부 변경"></button></div></div><div id="activityPanel" hidden><button onclick="closeActivity(false)">이전</button><div id="activity0" hidden><h3>Jenga</h3><p id="turn" role="status"></p><div class="tower" id="tower"></div><div class="jengaControls"><button onclick="rotateJ(-1)" aria-label="왼쪽으로 회전">↶</button><button onclick="resetJ()">다시 시작</button><button onclick="rotateJ(1)" aria-label="오른쪽으로 회전">↷</button></div></div><div id="activity1" hidden><h3>이상형 발표</h3><label>사진 (선택)<input id="pptPhoto" type="file" accept="image/*"></label><label>이상형 이름 / 별명<input id="pptName" type="text" maxlength="30"></label><label>외적인 특징<textarea id="pptLooks" rows="2"></textarea></label><label>성격과 가치관<textarea id="ppt" rows="3"></textarea></label><label>함께 하고 싶은 것<textarea id="pptDate" rows="2"></textarea></label><button onclick="present()">발표 화면</button></div><button onclick="closeActivity(true)">완료</button></div></div></section><section id="oven"><h2>03. 오븐</h2><div id="cookies"></div><div class="tray" id="tray" ondragover="event.preventDefault()" ondrop="event.preventDefault();put(+event.dataTransfer.getData('text/plain'))">OVEN</div><p id="photos"></p><button onclick="bake()">굽기</button><p id="baked"></p></section><section id="house"><h2>04. Gingerbread house</h2><div id="palette"></div><div class="house" id="scene"><div id="starJar" aria-label="소원 별"></div></div><div id="ornControls" hidden><button onclick="editOrn('rotate')">회전</button><button onclick="editOrn('smaller')">축소</button><button onclick="editOrn('larger')">확대</button><button onclick="editOrn('delete')">삭제</button></div><button onclick="saveHouse()">이미지 저장</button><p id="reveal"></p><div id="wishArea"><h3>2027 소원 별</h3><input id="wish" type="text" maxlength="40" placeholder="2027년의 소원"><div id="paperColors"></div><canvas id="paperFold" width="640" height="380" style="width:100%;touch-action:none;background:transparent;border-radius:0"></canvas><button id="placeStar" hidden>하늘에 놓기</button><p id="star" aria-live="polite"></p><span id="starCount" hidden>0</span></div></section></main><script>
 const $=id=>document.getElementById(id), key='nado-xmas-v1', s=JSON.parse(localStorage.getItem(key)||'{}');s.checks??=[];s.done??=[];s.oven??=[];s.orn??=[];s.photos??={};function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch(e){alert('저장 공간이 부족해요.')}}const prep=['준비물 챙기기','출발하기','도착하기','만나기'],ing=['밀가루','버터','설탕','달걀'], stops=[['14:00','잠실 / 성수','만나기','★'],['16:00','삼성','코엑스 · 현대백화점','🎄'],['19:00','압구정','저녁','♥'],['22:00','3차','','🎁'],['06:00','마무리','','☃']];const cutterPaths=["M32 5 L39 23 59 24 44 37 49 57 32 46 15 57 20 37 5 24 25 23Z","M32 4 L19 20 25 20 12 35 20 35 6 50 26 50 26 60 38 60 38 50 58 50 44 35 52 35 39 20 45 20Z","M32 5 C43 5 47 17 40 23 L54 21 Q64 24 57 33 L44 39 53 53 Q55 60 44 59 L32 44 20 59 Q9 60 11 53 L20 39 7 33 Q0 24 10 21 L24 23 C17 17 21 5 32 5Z","M18 56 L18 23 C18 0 52 0 52 23 Q52 34 43 30 L41 23 C41 11 29 11 29 23 L29 56 Q24 64 18 56Z","M22 5 H42 V16 L48 19 44 25 Q51 30 46 36 C68 61 0 70 10 42 L18 35 Q13 29 20 25 L16 19 22 16Z"];
 /* One material, one light direction; the cut and the oven cookie share the same geometry. */
@@ -84,7 +95,7 @@ function doughPixels(mask,scale,bevel=5){
   }
   ctx.putImageData(out,0,0);return mask
 }
-const slabPath=new Path2D('M 39 14 C 89 4 146 10 207 8 C 280 4 340 12 399 9 C 452 8 516 13 550 28 C 584 44 590 70 588 119 C 585 205 596 275 589 352 C 584 432 592 503 576 567 C 563 620 519 634 461 637 C 393 641 335 632 273 638 C 207 643 138 637 87 626 C 37 616 18 588 14 541 C 6 464 15 398 10 327 C 6 253 15 179 13 113 C 11 62 17 30 39 14 Z');
+const slabPath=new Path2D('M 49 26 C 83 10 129 17 172 12 S 248 19 292 13 S 373 7 419 15 S 511 10 551 35 C 581 53 583 85 581 127 S 590 200 584 242 S 579 314 587 355 S 579 433 584 475 S 580 557 559 590 C 537 623 495 630 452 628 S 371 639 329 632 S 246 627 204 634 S 119 629 81 616 C 43 604 22 580 20 537 S 10 457 18 414 S 13 339 17 297 S 9 216 17 173 S 12 95 25 61 Q 33 37 49 26 Z');
 function drawDough(){
  const c=document.querySelector('.dough-surface'),r=c.getBoundingClientRect();if(!r.width||!r.height)return;
  const w=Math.round(r.width),h=Math.round(r.height);if(c.dataset.size===w+'x'+h)return;c.dataset.size=w+'x'+h;
@@ -93,18 +104,18 @@ function drawDough(){
  // The lower side is the same silhouette, not a second printed border.
  ctx.save();ctx.shadowColor='#080e1d88';ctx.shadowBlur=6*scale;ctx.shadowOffsetY=4*scale;
  const base=canvasAt(W,H),b=base.getContext('2d');b.drawImage(mask,0,0);b.globalCompositeOperation='source-in';b.fillStyle='#967040';b.fillRect(0,0,W,H);
- ctx.drawImage(base,0,5*scale);ctx.restore();
- for(let j=5;j>0;j--){ctx.globalAlpha=.82;ctx.drawImage(base,0,j*scale)}ctx.globalAlpha=1;
- ctx.drawImage(doughPixels(mask,scale,7),0,0)
+ ctx.drawImage(base,0,2*scale);ctx.restore();
+ ctx.drawImage(doughPixels(mask,scale,4.5),0,0)
 }
 function pointsFor(i){
  i%=5;if(contourCache.has(i))return contourCache.get(i);
  const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',cutterPaths[i]);const len=p.getTotalLength(),n=Math.ceil(len/.7),pts=[];
  for(let j=0;j<n;j++){const v=p.getPointAtLength(j/n*len);pts.push([v.x,v.y])}contourCache.set(i,pts);return pts
 }
+function centerStamp(g,i){const pts=pointsFor(i),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);g.translate(192/4.96-(Math.min(...xs)+Math.max(...xs))/2,192/4.96-(Math.min(...ys)+Math.max(...ys))/2);}
 function paintMetal(c,i,height=7,away=0){
  const g=c.getContext('2d'),p=new Path2D(cutterPaths[i%5]),pts=pointsFor(i);
- g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.scale(2.48,2.48);g.translate(7,9.5);
+ g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.scale(2.48,2.48);centerStamp(g,i);
  const z=Math.max(.65,height),ox=-.24*z,oy=-z*.72;
  // Contact shadow belongs to the lower edge, and grows softly as the cutter lifts.
  g.save();g.translate(.75+away*.14,1.05+away*.16);g.strokeStyle='rgba(73,46,21,.37)';g.lineWidth=1.8;g.shadowColor='rgba(64,39,17,.5)';g.shadowBlur=3+away*.75;g.stroke(p);g.restore();
@@ -125,11 +136,11 @@ function paintMetal(c,i,height=7,away=0){
 }
 function cutterRaster(i,kind){
  const key=i%5+':'+kind;if(artCache.has(key))return artCache.get(key);
- const c=canvasAt(192,192),g=c.getContext('2d'),p=new Path2D(cutterPaths[i%5]);g.scale(2.48,2.48);g.translate(7,9.5);g.lineJoin='round';g.lineCap='round';
+ const c=canvasAt(192,192),g=c.getContext('2d'),p=new Path2D(cutterPaths[i%5]);g.scale(2.48,2.48);centerStamp(g,i);g.lineJoin='round';g.lineCap='round';
  const stroke=(color,width,dy=0,dx=0)=>{g.save();g.translate(dx,dy);g.strokeStyle=color;g.lineWidth=width;g.stroke(p);g.restore()};
  if(kind==='groove'){
    // Same exposed dough color inside and outside; only a narrow slit and its lit inner lip.
-   stroke('rgba(98,66,34,.21)',2.8,.35,.15);stroke('rgba(99,66,34,.66)',1.05,.08,.06);stroke('rgba(255,223,170,.69)',.72,.85,.3);
+   stroke('rgba(98,66,34,.18)',2.4,.35,.15);stroke('rgba(86,53,25,.82)',1.35,.08,.06);stroke('rgba(255,223,170,.75)',.85,.85,.3);
  }else{
    g.fillStyle='#fff';g.fill(p);doughPixels(c,2.48,2.3)
  }
