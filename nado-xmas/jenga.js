@@ -48,7 +48,7 @@ export function createJenga(host, status) {
     world=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0),allowSleep:true});
     world.broadphase=new CANNON.SAPBroadphase(world);world.solver.iterations=28;world.solver.tolerance=.001;
     Object.assign(world.defaultContactMaterial,{friction:.48,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5,frictionEquationStiffness:1e7,frictionEquationRelaxation:5});
-    woodPhysics=new CANNON.Material('wood');slidePhysics=new CANNON.Material('sliding');world.addContactMaterial(new CANNON.ContactMaterial(woodPhysics,slidePhysics,{friction:.035,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5}));
+    woodPhysics=new CANNON.Material('wood');slidePhysics=new CANNON.Material('sliding');world.addContactMaterial(new CANNON.ContactMaterial(woodPhysics,slidePhysics,{friction:.16,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5}));
     const ground=new CANNON.Body({mass:0,shape:new CANNON.Plane()});ground.quaternion.setFromEuler(-Math.PI/2,0,0);world.addBody(ground);
   }
   const location=(row,i)=>new THREE.Vector3(row%2?(i-1)*P:0,(row+.5)*STEP,row%2?0:(i-1)*P);
@@ -119,7 +119,7 @@ export function createJenga(host, status) {
     const along=(dx*d.screen.x+dy*d.screen.y)/d.screen.lengthSq();
     if(!d.moving){
       if(Math.hypot(dx,dy)<5)return;
-      d.moving=true;d.b.body.wakeUp();
+      d.moving=true;d.b.body.material=slidePhysics;d.b.body.type=CANNON.Body.KINEMATIC;d.b.body.updateMassProperties();d.b.body.wakeUp();
       for(const b of blocks)if(b.row>=d.b.row-1)b.body.wakeUp();
     }
     d.goal=Math.max(-5.5,Math.min(5.5,along*1.45));
@@ -133,11 +133,11 @@ export function createJenga(host, status) {
   function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;if(e.type==='pointerup'&&placement&&placement.goal.y>=placement.minY&&Math.hypot(placement.goal.x,placement.goal.z)<2.3)dropBlock();return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){d.released=true;d.until=performance.now()+450;return;}if(d.released&&e.type==='lostpointercapture')return;if(d.released&&e.type==='lostpointercapture')return;release();}
   function pullStep(dt){
     const d=drag;if(!d||d.mode!=='block'||!d.moving||ended)return;
-    if(d.released&&performance.now()>d.until){release();return;}
+    
     const b=d.b,body=b.body;
     const target=d.p.clone().addScaledVector(d.axis,d.goal);
-    const delta=target.sub(new THREE.Vector3(body.position.x,body.position.y,body.position.z));
-    const velocity=new THREE.Vector3(body.velocity.x,body.velocity.y,body.velocity.z);const error=delta.dot(d.axis),speed=velocity.dot(d.axis);const magnitude=Math.max(-110,Math.min(110,error*85-speed*9));const force=d.axis.clone().multiplyScalar(magnitude);body.wakeUp();body.applyForce(new CANNON.Vec3(force.x,force.y,force.z),new CANNON.Vec3(0,0,0));
+    const delta=target.sub(new THREE.Vector3(body.position.x,body.position.y,body.position.z));if(d.released&&delta.length()<.025){release();return;}
+    const speed=4+((b.row*7+b.i*3)%5)*1.1;if(delta.length()>speed*dt)delta.setLength(speed*dt);body.velocity.set(delta.x/dt,delta.y/dt,delta.z/dt);body.angularVelocity.setZero();
     const nominal=location(b.row,b.i);
     const offset=new THREE.Vector3(body.position.x,body.position.y,body.position.z).sub(nominal);
     if(Math.abs(offset.dot(d.axis))>L+.12)beginPlacement(b);
@@ -162,7 +162,7 @@ export function createJenga(host, status) {
     if(!placement||ended)return;
     const p=placement,b=p.b;
     b.mesh.position.copy(p.goal);
-    b.row=p.row;b.i=p.i;
+    b.row=p.row;b.i=p.i;b.body.material=woodPhysics;b.body.type=CANNON.Body.DYNAMIC;b.body.updateMassProperties();
     setBody(b,b.mesh.position,b.mesh.quaternion);
     world.addBody(b.body);b.body.wakeUp();
     placement=null;
