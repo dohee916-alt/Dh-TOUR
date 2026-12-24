@@ -64,7 +64,7 @@ export function createJenga(host, status) {
     setBody(b,location(row,i),q);world.addBody(body);
     return b;
   }
-  function say(){status.textContent=ended?'Player '+(player+1)+' 패배 · '+moves+'개 성공':placement?'Player '+(player+1)+' · 위로 드래그 · 놓기 버튼':settling?'Player '+(player+1)+' · 균형 확인':'Player '+(player+1)+' · '+moves+'개 성공';}
+  function say(){status.textContent=ended?'Player '+(player+1)+' 패배 · '+moves+'개 성공':placement?'Player '+(player+1)+' · 타워 위로 옮겨 손 떼기':settling?'Player '+(player+1)+' · 균형 확인':'Player '+(player+1)+' · '+moves+'개 성공';}
   function select(b){selected=b;highlight.visible=!!b&&!ended;if(b){highlight.position.copy(b.mesh.position);highlight.quaternion.copy(b.mesh.quaternion);}}
   function reset(){
     for(const b of blocks)scene.remove(b.mesh);
@@ -130,7 +130,7 @@ export function createJenga(host, status) {
       d.b.body.material=woodPhysics;d.b.body.type=CANNON.Body.DYNAMIC;d.b.body.updateMassProperties();d.b.body.velocity.setZero();d.b.body.angularVelocity.setZero();d.b.body.wakeUp();
     }
   }
-  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){d.released=true;d.until=performance.now()+450;return;}if(d.released&&e.type==='lostpointercapture')return;if(d.released&&e.type==='lostpointercapture')return;release();}
+  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;if(e.type==='pointerup'&&placement){const p=placement;const highest=Math.max(...blocks.filter(b=>b!==p.b).map(b=>b.body.position.y));if(Math.abs(p.goal.x)<1.8&&Math.abs(p.goal.z)<1.8&&p.goal.y>=highest+H-.45&&p.goal.y<=highest+H+1.5){p.goal.y=highest+H+.025;dropBlock();}}return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){d.released=true;d.until=performance.now()+450;return;}if(d.released&&e.type==='lostpointercapture')return;if(d.released&&e.type==='lostpointercapture')return;release();}
   function pullStep(dt){
     const d=drag;if(!d||d.mode!=='block'||!d.moving||ended)return;
     
@@ -192,5 +192,5 @@ export function createJenga(host, status) {
   new ResizeObserver(resize).observe(host);
   const resume=()=>{if(active)return;active=true;resize();last=performance.now();frame=requestAnimationFrame(tick);};
   const pause=()=>{active=false;cancelAnimationFrame(frame);release();};
-  const controls=document.createElement('div');controls.style.cssText='position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:8px;z-index:5';const depthBtn=document.createElement('button'),dropBtn=document.createElement('button');depthBtn.textContent='앞뒤 이동';dropBtn.textContent='놓기';for(const btn of [depthBtn,dropBtn]){btn.type='button';btn.style.cssText='padding:10px 16px;min-height:44px';controls.append(btn);}host.append(controls);controls.hidden=true;depthBtn.onclick=()=>{if(placement){placement.depthMode=!placement.depthMode;depthBtn.textContent=placement.depthMode?'상하 이동':'앞뒤 이동';}};dropBtn.onclick=()=>{if(placement)dropBlock();};const sync=()=>{controls.style.display=placement&&!ended?'flex':'none';};const observer=new MutationObserver(sync);observer.observe(status,{childList:true,characterData:true,subtree:true});reset();sync();return {reset,rotate,resume,pause};
+  const controls=document.createElement('div');controls.style.cssText='position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:8px;z-index:5';const depthBtn=document.createElement('button'),dropBtn=document.createElement('button');depthBtn.textContent='앞뒤 이동';dropBtn.textContent='놓기';for(const btn of [depthBtn,dropBtn]){btn.type='button';btn.style.cssText='padding:10px 16px;min-height:44px';if(btn!==dropBtn)controls.append(btn);}host.append(controls);controls.hidden=true;depthBtn.onclick=()=>{if(placement){placement.depthMode=!placement.depthMode;depthBtn.textContent=placement.depthMode?'상하 이동':'앞뒤 이동';}};dropBtn.onclick=()=>{if(placement)dropBlock();};const sync=()=>{controls.style.display=placement&&!ended?'flex':'none';};const observer=new MutationObserver(sync);observer.observe(status,{childList:true,characterData:true,subtree:true});reset();sync();return {reset,rotate,resume,pause};
 }
