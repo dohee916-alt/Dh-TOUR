@@ -69,8 +69,8 @@ export function createJenga(host, status) {
   const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();
   function makeWorld(){
     world=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0),allowSleep:true});
-    world.broadphase=new CANNON.SAPBroadphase(world);world.solver.iterations=28;world.solver.tolerance=.001;
-    Object.assign(world.defaultContactMaterial,{friction:.40,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5,frictionEquationStiffness:1e7,frictionEquationRelaxation:5});
+    world.broadphase=new CANNON.SAPBroadphase(world);world.solver.iterations=40;world.solver.tolerance=.001;
+    Object.assign(world.defaultContactMaterial,{friction:.52,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5,frictionEquationStiffness:1e7,frictionEquationRelaxation:5});
     woodPhysics=new CANNON.Material('wood');slidePhysics=new CANNON.Material('sliding');world.addContactMaterial(new CANNON.ContactMaterial(woodPhysics,slidePhysics,{friction:.13,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5}));
     const ground=new CANNON.Body({mass:0,shape:new CANNON.Plane()});ground.quaternion.setFromEuler(-Math.PI/2,0,0);world.addBody(ground);
   }
@@ -81,8 +81,8 @@ export function createJenga(host, status) {
   }
   function addBlock(row,i){
     const mesh=new THREE.Mesh(geo,materials[(row*7+i*3)%materials.length]);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
-    const body=new CANNON.Body({mass:.45,material:woodPhysics,shape:new CANNON.Box(new CANNON.Vec3(L/2,H/2,W/2)),linearDamping:.24,angularDamping:.36,sleepSpeedLimit:.055,sleepTimeLimit:.7});
-    const thickness=1+Math.sin(row*17+i*29)*.012;mesh.scale.y=thickness;body.shapes[0].halfExtents.y=H*thickness/2;body.shapes[0].updateConvexPolyhedronRepresentation();body.shapes[0].updateBoundingSphereRadius();body.updateBoundingRadius();body.updateMassProperties();const b={body,mesh,row,i,mission:deck.pop()};mesh.userData.block=b;blocks.push(b);
+    const body=new CANNON.Body({mass:.45,material:woodPhysics,shape:new CANNON.Box(new CANNON.Vec3(L/2,H/2,W/2)),linearDamping:.38,angularDamping:.62,sleepSpeedLimit:.055,sleepTimeLimit:.7});
+    const thickness=1+Math.sin(row*17+i*29)*.003;mesh.scale.y=thickness;body.shapes[0].halfExtents.y=H*thickness/2;body.shapes[0].updateConvexPolyhedronRepresentation();body.shapes[0].updateBoundingSphereRadius();body.updateBoundingRadius();body.updateMassProperties();const b={body,mesh,row,i,mission:deck.pop()};mesh.userData.block=b;blocks.push(b);
     const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),row%2?Math.PI/2:0);
     setBody(b,location(row,i),q);world.addBody(body);
     return b;
@@ -164,7 +164,7 @@ export function createJenga(host, status) {
       d.moving=true;d.b.body.material=slidePhysics;d.b.body.type=CANNON.Body.KINEMATIC;d.b.body.updateMassProperties();d.b.body.wakeUp();
       for(const b of blocks)if(b.row>=d.b.row-1)b.body.wakeUp();
     }
-    const effort=along*(touch?2.8:1.45);const grip=.035+((d.b.row*7+d.b.i*3)%5)*.018;d.goal=Math.max(-5.5,Math.min(5.5,Math.sign(effort)*Math.max(0,Math.abs(effort)-grip)));const scale=(camera.top-camera.bottom)/canvas.clientHeight;const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);d.side.copy(right.multiplyScalar(dx*scale).addScaledVector(up,-dy*scale));d.side.addScaledVector(d.axis,-d.side.dot(d.axis));if(d.side.length()>.065)d.side.setLength(.065);
+    const effort=along*(touch?2.8:1.45);const grip=.035+((d.b.row*7+d.b.i*3)%5)*.018;d.goal=Math.max(-5.5,Math.min(5.5,Math.sign(effort)*Math.max(0,Math.abs(effort)-grip)));const scale=(camera.top-camera.bottom)/canvas.clientHeight;const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);d.side.copy(right.multiplyScalar(dx*scale).addScaledVector(up,-dy*scale));d.side.addScaledVector(d.axis,-d.side.dot(d.axis));if(d.side.length()>.012)d.side.setLength(.012);
   }
   function release(){
     const d=drag;drag=null;
@@ -179,7 +179,7 @@ export function createJenga(host, status) {
     const b=d.b,body=b.body;
     const target=d.p.clone().addScaledVector(d.axis,d.goal).add(d.side);
     const delta=target.sub(new THREE.Vector3(body.position.x,body.position.y,body.position.z));if(d.released&&(delta.length()<.025||performance.now()>d.until)){release();return;}
-    const resistance=.78+((b.row*7+b.i*3)%5)*.055;const speed=(d.touch?7.2:5.2)*resistance;if(delta.length()>speed*dt)delta.setLength(speed*dt);body.velocity.set(delta.x/dt,delta.y/dt,delta.z/dt);body.angularVelocity.setZero();
+    const resistance=.78+((b.row*7+b.i*3)%5)*.055;const speed=(d.touch?5.8:4.8)*resistance;if(delta.length()>speed*dt)delta.setLength(speed*dt);body.velocity.set(delta.x/dt,delta.y/dt,delta.z/dt);body.angularVelocity.setZero();
     const nominal=location(b.row,b.i);
     const offset=new THREE.Vector3(body.position.x,body.position.y,body.position.z).sub(nominal);
     if(Math.abs(offset.dot(d.axis))>L+.12)beginPlacement(b);
@@ -228,7 +228,7 @@ export function createJenga(host, status) {
       if((b.row>=1&&p.y<(b.row+.5)*STEP-.8)||Math.hypot(p.x,p.z)>3.5){falling=true;break;}
     }
     unstable=falling?unstable+dt:Math.max(0,unstable-dt*2);
-    if(unstable>.16){ended=true;missionPending=false;clearReading();release();select(null);say();}
+    if(unstable>.35){ended=true;missionPending=false;clearReading();release();select(null);say();}
   }
   function tick(now){
     if(!active)return;
