@@ -87,7 +87,7 @@ export function createJenga(host, status) {
     setBody(b,location(row,i),q);world.addBody(body);
     return b;
   }
-  function say(){if(!started){status.textContent='';return;}status.textContent=ended?['나','도'][player]+' 패배 · '+moves+'개 성공':placement?['나','도'][player]:settling?['나','도'][player]:['나','도'][player]+' · '+moves+'개 성공';if(hunmin&&!ended)status.textContent+=' · 훈민정음 진행 중';}
+  function say(){if(!started){status.textContent='';return;}status.textContent=ended?['나','도'][player]+' 패배':placement?['나','도'][player]:settling?['나','도'][player]:['나','도'][player];if(hunmin&&!ended)status.textContent+=' · 훈민정음 진행 중';}
   function select(b){selected=b;highlight.visible=!!b&&!ended;if(b){highlight.position.copy(b.mesh.position);highlight.quaternion.copy(b.mesh.quaternion);}}
   function reset(){
     clearReading();for(const b of blocks)scene.remove(b.mesh);
