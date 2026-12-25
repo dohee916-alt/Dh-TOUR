@@ -132,7 +132,7 @@ export function createJenga(host, status) {
     const screen=new THREE.Vector2((z.x-a.x)*r.width/2,-(z.y-a.y)*r.height/2);
     // The long axis is nearly head-on at some camera angles. Rotate the view instead of teleporting a block.
     
-    drag={mode:'block',id:e.pointerId,b,x:e.clientX,y:e.clientY,axis,screen,p,goal:0,side:new THREE.Vector3(),moving:false};
+    drag={mode:'block',id:e.pointerId,b,x:e.clientX,y:e.clientY,axis,screen,p,goal:0,side:new THREE.Vector3(),moving:false,touch:e.pointerType==='touch'};
   }
   function move(e){
     const d=drag;if(!d||d.id!==e.pointerId)return;
@@ -158,13 +158,13 @@ export function createJenga(host, status) {
       return;
     }
     if(d.mode==='orbit'){targetAz=d.az-dx*.009;targetElev=Math.max(.06,Math.min(.48,d.el+dy*.004));return;}
-    const along=(dx*d.screen.x+dy*d.screen.y)/Math.max(64,d.screen.lengthSq());
+    const touch=e.pointerType==='touch';const projected=(dx*d.screen.x+dy*d.screen.y)/Math.max(64,d.screen.lengthSq());const along=touch?(Math.abs(projected)>.025?Math.sign(projected):Math.sign(dx||-dy))*Math.hypot(dx,dy)/Math.max(12,d.screen.length()*.65):projected;
     if(!d.moving){
       if(Math.hypot(dx,dy)<5)return;
       d.moving=true;d.b.body.material=slidePhysics;d.b.body.type=CANNON.Body.KINEMATIC;d.b.body.updateMassProperties();d.b.body.wakeUp();
       for(const b of blocks)if(b.row>=d.b.row-1)b.body.wakeUp();
     }
-    d.goal=Math.max(-5.5,Math.min(5.5,along*1.45));const scale=(camera.top-camera.bottom)/canvas.clientHeight;const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);d.side.copy(right.multiplyScalar(dx*scale).addScaledVector(up,-dy*scale));d.side.addScaledVector(d.axis,-d.side.dot(d.axis));if(d.side.length()>.065)d.side.setLength(.065);
+    d.goal=Math.max(-5.5,Math.min(5.5,along*(touch?2.8:1.45)));const scale=(camera.top-camera.bottom)/canvas.clientHeight;const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);d.side.copy(right.multiplyScalar(dx*scale).addScaledVector(up,-dy*scale));d.side.addScaledVector(d.axis,-d.side.dot(d.axis));if(d.side.length()>.065)d.side.setLength(.065);
   }
   function release(){
     const d=drag;drag=null;
@@ -172,14 +172,14 @@ export function createJenga(host, status) {
       d.b.body.material=woodPhysics;d.b.body.type=CANNON.Body.DYNAMIC;d.b.body.updateMassProperties();d.b.body.velocity.setZero();d.b.body.angularVelocity.setZero();d.b.body.wakeUp();
     }
   }
-  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;if(e.type==='pointerup'&&placement?.ready)dropBlock();return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){d.released=true;d.until=performance.now()+450;return;}if(d.released&&e.type==='lostpointercapture')return;if(d.released&&e.type==='lostpointercapture')return;release();}
+  function finish(e){if(drag?.id!==e.pointerId)return;const d=drag;if(d.mode==='place'){drag=null;if(e.type==='pointerup'&&placement?.ready)dropBlock();return;}if(e.type==='pointerup'&&d.mode==='block'&&d.moving){d.released=true;d.until=performance.now()+1500;return;}if(d.released&&e.type==='lostpointercapture')return;if(d.released&&e.type==='lostpointercapture')return;release();}
   function pullStep(dt){
     const d=drag;if(!d||d.mode!=='block'||!d.moving||ended)return;
     
     const b=d.b,body=b.body;
     const target=d.p.clone().addScaledVector(d.axis,d.goal).add(d.side);
-    const delta=target.sub(new THREE.Vector3(body.position.x,body.position.y,body.position.z));if(d.released&&delta.length()<.025){release();return;}
-    const speed=3.8+((b.row*7+b.i*3)%5)*.8;if(delta.length()>speed*dt)delta.setLength(speed*dt);body.velocity.set(delta.x/dt,delta.y/dt,delta.z/dt);body.angularVelocity.setZero();
+    const delta=target.sub(new THREE.Vector3(body.position.x,body.position.y,body.position.z));if(d.released&&(delta.length()<.025||performance.now()>d.until)){release();return;}
+    const speed=(d.touch?8:3.8)+((b.row*7+b.i*3)%5)*.8;if(delta.length()>speed*dt)delta.setLength(speed*dt);body.velocity.set(delta.x/dt,delta.y/dt,delta.z/dt);body.angularVelocity.setZero();
     const nominal=location(b.row,b.i);
     const offset=new THREE.Vector3(body.position.x,body.position.y,body.position.z).sub(nominal);
     if(Math.abs(offset.dot(d.axis))>L+.12)beginPlacement(b);
