@@ -1441,4 +1441,67 @@ let cookiePreviewUrls=[],cookiePreviewRun=0;async function showCookiePreviews(id
 #jengaSetup .jenga-choice button:nth-child(even){background:var(--xmas-red)!important}
 #finishDecorButton{background:var(--xmas-green)!important;color:var(--xmas-cream)!important}
 #finishDecor button[onclick="openPhotoLibrary()"],#finalDecorActions button[onclick="openPhotoLibrary()"]{background:var(--xmas-red)!important;color:var(--xmas-cream)!important}
-</style><style>#finishDecor{display:flex;justify-content:center;align-items:center;gap:10px!important}#finishDecor button{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;height:36px!important;min-height:36px!important;padding:8px 14px!important;font:400 13px/1.45 Galmuri11,sans-serif!important;border-radius:5px!important;border:1px solid #76502f20!important;margin:0!important}body.final-decor #finishDecor{display:none!important}body.final-decor main>.stagebar{z-index:2147483000!important;pointer-events:auto!important}body.final-decor #backStage{pointer-events:auto!important;touch-action:manipulation!important}body.final-decor #snowGlobe{isolation:isolate;z-index:30!important;pointer-events:auto!important}body.final-decor #globeBase{z-index:40!important;pointer-events:auto!important}body.final-decor #globeBase #xmasFilmOpen{z-index:50!important;pointer-events:auto!important;touch-action:manipulation!important}body.final-decor #globeGlass,body.final-decor #globeArt,body.final-decor #globeSnow,body.final-decor #globeBasePixel{pointer-events:none!important}#archiveFilm[open]{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;position:fixed!important}#archiveFilm:not([open]){display:none!important}</style>
+</style><style>#finishDecor{display:flex;justify-content:center;align-items:center;gap:10px!important}#finishDecor button{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;height:36px!important;min-height:36px!important;padding:8px 14px!important;font:400 13px/1.45 Galmuri11,sans-serif!important;border-radius:5px!important;border:1px solid #76502f20!important;margin:0!important}body.final-decor #finishDecor{display:none!important}body.final-decor main>.stagebar{z-index:2147483000!important;pointer-events:auto!important}body.final-decor #backStage{pointer-events:auto!important;touch-action:manipulation!important}body.final-decor #snowGlobe{isolation:isolate;z-index:30!important;pointer-events:auto!important}body.final-decor #globeBase{z-index:40!important;pointer-events:auto!important}body.final-decor #globeBase #xmasFilmOpen{z-index:50!important;pointer-events:auto!important;touch-action:manipulation!important}body.final-decor #globeGlass,body.final-decor #globeArt,body.final-decor #globeSnow,body.final-decor #globeBasePixel{pointer-events:none!important}#archiveFilm[open]{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;position:fixed!important}#archiveFilm:not([open]){display:none!important}</style><style>
+input[type=range]{accent-color:#a33339!important}
+input[type=range]::-webkit-slider-runnable-track{background:repeating-linear-gradient(135deg,#285b43 0 6px,#f8f0e4 6px 10px,#a33339 10px 16px,#f8f0e4 16px 20px);border-radius:8px}
+input[type=range]::-webkit-slider-thumb{background:#a33339!important;border:1px solid #f8f0e4!important}
+input[type=range]::-moz-range-thumb{background:#a33339!important;border:1px solid #f8f0e4!important}
+.cookie-editor[open],.film-quality-dialog[open],#activityPanel:not([hidden]){background:linear-gradient(#f8f0e4,#f8f0e4) padding-box,repeating-linear-gradient(135deg,#a33339 0 7px,#f8f0e4 7px 14px,#285b43 14px 21px,#f8f0e4 21px 28px) border-box!important;border:5px solid transparent!important;color:#285b43!important;border-radius:12px}
+.cookie-editor .cookie-edit-tools button,.cookie-editor .cookie-edit-actions button,#housePaintTools button,#ornControls button,#activityPanel button,#activityPanel label,#activityPanel h3,#turn,#jengaSetup{color:#285b43!important}
+.cookie-editor .cookie-edit-tools button.chosen,#housePaintTools .chosen{border-color:#a33339!important;outline-color:#a33339!important}
+#activityPanel input:not([type=range]),#activityPanel textarea{background:#fffaf1!important;color:#285b43!important;border-color:#285b4355!important}
+#activityPanel .jenga-choice button{color:#fffaf1!important}
+#activityPanel .activity-close{color:#a33339!important}
+#activityPanel canvas{background:#e8dcc6!important}
+
+.current-indicator{position:absolute;left:0;top:0;z-index:2;pointer-events:none;transform:translate3d(var(--current-x,0px),var(--current-y,0px),0)}
+
+.current-indicator[hidden]{display:none}
+
+.current-indicator.moving{transition:transform .65s cubic-bezier(.22,.8,.25,1)}
+
+.current-dot{display:block;position:absolute;width:10px;height:10px;left:-5px;top:-5px;background:#DB8871;border-radius:50%;box-shadow:0 0 0 2px var(--paper),0 0 7px 3px #DB88716b,0 0 17px 5px #DB887129;animation:current-glow 2.8s ease-in-out infinite}
+.current-dot:after{content:"";position:absolute;inset:2px;border-radius:50%;background:radial-gradient(circle at 38% 28%,#F6D3C7a6,transparent 78%)}
+.current-dot{animation:none}
+.current-indicator{display:none!important}
+
+.current-dot{background:#DB8871}
+
+.current-dot{width:9px;height:9px;left:-4.5px;top:-4.5px;background:#DB8871;box-shadow:none;animation:none}
+
+.current-dot:after{content:none}
+
+.current-dot::before{content:"";position:absolute;inset:-6px;border-radius:50%;background:radial-gradient(circle,#DB88713a 15%,#DB88711a 48%,transparent 74%);z-index:-1}
+
+.current-dot{width:9px;height:9px;left:-4.5px;top:-4.5px;border-radius:50%;background:#4c9bc9;box-shadow:0 0 0 1px #e7f5fc;animation:none}
+
+.current-dot::before{content:"";position:absolute;inset:-7px;border-radius:50%;background:radial-gradient(circle,#8cd5fa88 15%,#6cb9e348 40%,#75bde500 73%);z-index:-1;animation:marine-halo 2.8s ease-in-out infinite}
+
+.current-dot::after{content:none}
+
+.spark-layer{position:absolute;pointer-events:none;overflow:visible;z-index:2;display:block}
+
+.current-dot .spark-layer{width:34px;height:34px;left:50%;top:50%;transform:translate(-50%,-50%)}
+
+.spark-layer .spark{fill:#fff;filter:drop-shadow(0 0 1.4px #71bbef) drop-shadow(0 0 3px #94caff);transform-box:fill-box;transform-origin:center}
+
+.spark-layer .dust{fill:#b5e2ff;filter:drop-shadow(0 0 1px #528fc2)}
+
+.spark-layer .twinkle{animation:sea-twinkle var(--dur,2.9s) var(--delay,0s) ease-in-out infinite}
+.spark-layer,.completion-sparks{display:none!important}
+#day .current-indicator{z-index:8;pointer-events:none}
+#day .current-dot{background:#a33339;box-shadow:0 0 0 1px #fff4d6}
+#day .current-dot::before{background:radial-gradient(circle,#e8ba6188 15%,#e8ba6148 40%,transparent 73%);animation:xmasHalo 2.8s ease-in-out infinite}
+#day .current-dot .spark-layer{position:absolute;width:34px;height:34px;left:50%;top:50%;transform:translate(-50%,-50%);overflow:visible;fill:#fff3c4}
+#day .current-dot .twinkle{animation:xmasTwinkle var(--dur) ease-in-out var(--delay) infinite;transform-box:fill-box;transform-origin:center}
+@keyframes xmasHalo{0%,100%{opacity:.45;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+@keyframes xmasTwinkle{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:1;transform:scale(1.15)}}
+@media(prefers-reduced-motion:reduce){#day .current-dot::before,#day .current-dot .twinkle{animation:none}}
+</style><script>(function(){function seaStar(x,y,r,cls,delay,dur){return '<path class="'+cls+'" style="--delay:'+delay+'s;--dur:'+dur+'s" d="M'+x+' '+(y-r)+' Q'+(x+r*.12)+' '+(y-r*.12)+' '+(x+r)+' '+y+' Q'+(x+r*.12)+' '+(y+r*.12)+' '+x+' '+(y+r)+' Q'+(x-r*.12)+' '+(y+r*.12)+' '+(x-r)+' '+y+' Q'+(x-r*.12)+' '+(y-r*.12)+' '+x+' '+(y-r)+'Z"/>'}
+
+function addSparkles(marker){const dot=marker&&marker.querySelector('.current-dot');if(dot&&!dot.querySelector('.spark-layer')){let p='';for(let j=0;j<13;j++){const angle=j*2.39996,rad=7+(j%4)*2.3,x=17+Math.cos(angle)*rad,y=17+Math.sin(angle)*rad;p+=j%3===0?seaStar(x,y,1.9+j%2*.65,'spark twinkle',-j*.43,2.3+j%3*.6):'<circle class="dust twinkle" cx="'+x+'" cy="'+y+'" r="'+(.5+j%3*.2)+'" style="--delay:'+(-j*.37)+'s;--dur:'+(1.7+j%4*.4)+'s"/>'}dot.insertAdjacentHTML('beforeend','<svg class="spark-layer" viewBox="0 0 34 34" aria-hidden="true">'+p+'</svg>')}}
+
+const view=document.querySelector('#day .dough');const marker=document.createElement('div');marker.className='current-indicator';marker.hidden=true;marker.innerHTML='<span class="current-dot"></span>';view.append(marker);addSparkles(marker);
+function update(animate=false){const rows=[...$('stops').querySelectorAll('.stop'),...$('activities').querySelectorAll('.stop')];const events=rows.filter(el=>el.querySelector('.cookie'));const checked=el=>el.querySelector('.cookie').classList.contains('cut');const completed=events.filter(checked).length;const current=events.find(el=>!checked(el));const active=stage===1&&$('activityPanel').hidden&&!!current&&(completed>0||Date.now()>=Date.parse('2026-12-25T14:00:00+09:00'));for(const el of events){el.classList.toggle('is-current',active&&el===current);if(active&&el===current)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current')}if(!active){marker.hidden=true;return}const box=current.getBoundingClientRect(),v=view.getBoundingClientRect(),style=getComputedStyle(current,'::after');const x=box.left-v.left+parseFloat(style.left),y=box.top-v.top+parseFloat(style.top);const wasHidden=marker.hidden;marker.hidden=false;const nx=x+'px',ny=y+'px';if(wasHidden||marker.style.getPropertyValue('--current-x')!==nx||marker.style.getPropertyValue('--current-y')!==ny){marker.classList.toggle('moving',animate&&!wasHidden);marker.style.setProperty('--current-x',nx);marker.style.setProperty('--current-y',ny)}}
+let pending=false;function queue(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;update(true)})}new MutationObserver(queue).observe($('stops'),{childList:true,subtree:true,attributes:true,attributeFilter:['class']});new MutationObserver(queue).observe($('activities'),{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});new MutationObserver(queue).observe($('activityPanel'),{attributes:true,attributeFilter:['hidden']});new MutationObserver(queue).observe(document.body,{attributes:true,attributeFilter:['data-stage']});setInterval(()=>update(),15000);window.addEventListener('resize',()=>update());document.fonts?.ready.then(()=>update());document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});update();
+})();</script>
