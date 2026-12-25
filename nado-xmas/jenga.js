@@ -7,11 +7,11 @@ export function createJenga(host, status) {
   const L=3, W=.976, H=.59, P=1.002, STEP=H+.003, ROWS=12;
   const scene=new THREE.Scene();
   const camera=new THREE.OrthographicCamera(-5,5,5,-5,.1,100);
-  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:false,powerPreference:'low-power'});
-  renderer.setPixelRatio(.55);
+  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
   renderer.setClearColor(0x000000,0);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.BasicShadowMap;
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   host.replaceChildren(renderer.domElement);
 
   const questions=["친구가 내 전남친과 사귄다면 어디까지 이해 가능?","바람피운 친구의 애인에게 알려준다 vs 모른 척한다.","외모는 이상형인데 대화가 재미없는 사람 vs 외모는 취향이 아닌데 대화가 잘 통하는 사람.","친구의 애인이 별로라면 솔직하게 말한다 vs 헤어질 때까지 기다린다.","나를 너무 사랑하는 사람 vs 내가 너무 사랑하는 사람, 누구와 결혼할까?","헤어진 연인과 친구로 지내는 게 가능할까?","애인이 전 애인의 사진을 간직하고 있다면?","결혼 상대의 과거 연애사를 전부 알기 vs 아예 모르기.","연애할 때 가장 정 떨어지는 행동은?","다시 만나도 괜찮을 것 같은 전 애인이 있는지.","객관적으로 별로인데도 끌렸던 사람은?","내가 생각하는 바람의 기준은?","얼굴, 몸매, 목소리 중 하나만 완벽한 이상형이라면?","잘생겼는데 키스를 못하는 사람 vs 평범한데 키스를 잘하는 사람.","사랑 없는 잠자리 vs 잠자리 없는 사랑.","잠자리 궁합이 안 맞으면 헤어질 수 있는지.","지금까지 경험한 가장 아찔했던 순간.","남들이 알면 의외라고 생각할 나의 취향.","본능적으로 섹시하다고 느끼는 행동.","좋아하는 사람에게 해봤던 가장 과감한 행동.","썸이나 연애 중 했던 가장 미친 짓.","아무에게도 들키지 않는다면 해보고 싶은 일.","전 애인에게 했던 말 중 가장 후회되는 말.","나에게 관심 있는 사람 알기 vs 나를 싫어하는 사람 알기.","처음 만났을 때 서로에 대해 했던 착각.","서로에게 서운했지만 말하지 않았던 일.","내가 만나온 사람 중 네가 가장 이해하지 못했던 사람.","서로의 연애 스타일에서 고쳐야 한다고 생각하는 점.","내가 유명해진다면 어떤 이유로 유명해질까?","서로 하루 동안 인생을 바꿔 산다면 가장 먼저 할 일.","손절하고 싶었지만 못 했던 친구가 있는지.","지금 생각하면 왜 친하게 지냈는지 모르겠는 사람.","친한 친구에게도 말하지 않는 고민이 있는지.","상대에게 가장 배우고 싶은 능력이나 성격.","우리 둘이 같이 살면 가장 먼저 싸울 이유.","지금까지 나에게 가장 잘해줬던 사람.","기억을 유지한 채 중학생으로 돌아갈 수 있다면?","돈 걱정이 평생 없다면 어떻게 살까?","원하는 삶을 살지만 평생 혼자 vs 사랑하는 사람과 평범하게 살기.","부모님의 삶에서 닮고 싶지 않은 부분.","어린 시절의 내가 지금의 나를 본다면?","다른 사람에게 인정받고 싶은 부분.","주변 사람들이 나에 대해 가장 크게 오해하는 것.","살면서 가장 불공평하다고 느낀 순간.","돈이 많아지면 가장 먼저 끊고 싶은 관계나 생활 방식.","30대 전에 반드시 경험하고 싶은 일.","나이가 들수록 확고해진 가치관.","지금 인생에서 가장 바꾸고 싶은 선택.","카톡 대화 전체 공개 vs 인터넷 검색 기록 전체 공개.","전남친들끼리 내 이야기 하기 vs 친구들끼리 내 이야기 하기.","모든 거짓말 알아채기 vs 내 거짓말을 아무도 알아채지 못하기.","친구와 10억 나눠 갖기 vs 혼자 7억 받기.","내 인생이 연애 리얼리티로 방송되기 vs 관찰 예능으로 방송되기.","10년 전 나에게 전화하기 vs 10년 후 나에게 전화하기.","평생 사진이 실물과 다르게 나오기 vs 녹음 목소리가 이상하게 나오기.","좋아하는 연예인과 하루 데이트 vs 1,000만 원 받기."].map((body,i)=>({id:i+1,body}));
@@ -36,11 +36,11 @@ export function createJenga(host, status) {
     const mesh=b.mesh,original=mesh.material,face=new THREE.MeshBasicMaterial({map:tex});const mats=original.slice();mats[3]=face;mesh.material=mats;mesh.castShadow=false;mesh.receiveShadow=false;reading={mesh,m,b,original,face,scale:mesh.scale.clone(),pos:mesh.position.clone(),q:mesh.quaternion.clone(),opened:false};
   }
   function readStep(){if(!reading)return;const r=reading,aspect=host.clientWidth/Math.max(1,host.clientHeight),w=Math.min((camera.right-camera.left)*.88,7.5);const targetScale=r.scale.clone().multiplyScalar(w/3);r.mesh.scale.lerp(targetScale,.16);const q=camera.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2));r.mesh.quaternion.slerp(q,.16);const center=new THREE.Vector3(0,-.42,-.85).unproject(camera);r.mesh.position.lerp(center,.16);}
-  const canvas=renderer.domElement; canvas.style.touchAction='none'; canvas.style.imageRendering='pixelated'; canvas.style.display='block'; canvas.setAttribute('aria-label','젠가 블록 타워');
+  const canvas=renderer.domElement; canvas.style.touchAction='none'; canvas.style.display='block'; canvas.setAttribute('aria-label','젠가 블록 타워');
   const ambient=new THREE.HemisphereLight(0xfff3d9,0x6c594b,2.0); scene.add(ambient);
   const key=new THREE.DirectionalLight(0xfff0d6,2.5); key.position.set(-4,12,7); key.castShadow=true;
   Object.assign(key.shadow.camera,{left:-8,right:8,top:10,bottom:-10,near:.1,far:30});
-  key.shadow.mapSize.set(256,256); key.shadow.normalBias=.025; scene.add(key);
+  key.shadow.mapSize.set(1024,1024); key.shadow.normalBias=.025; scene.add(key);
   const rim=new THREE.DirectionalLight(0xc5d9ff,.7); rim.position.set(6,6,-6); scene.add(rim);
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.ShadowMaterial({opacity:.30}));
   floor.rotation.x=-Math.PI/2; floor.position.y=-.035; floor.receiveShadow=true; scene.add(floor);
@@ -57,10 +57,10 @@ export function createJenga(host, status) {
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=2;return t;
   }
   const grain=wood(), ends=wood(true);
-  const palette=[0xffe5c9,0xf2cda1,0xe9c29c,0xffdfb7,0xe7bb8e,0xffd5a6];
+  const palette=[0xffe5c9,0xe6bb8e,0xf1c79c,0xffdfb7,0xdba779,0xffd5a6];
   const materials=palette.map(color=>{
-    const face=new THREE.MeshStandardMaterial({map:grain,color,roughness:.82});
-    const end=new THREE.MeshStandardMaterial({map:ends,color,roughness:.86});
+    const face=new THREE.MeshStandardMaterial({map:grain,color,roughness:1,flatShading:true});
+    const end=new THREE.MeshStandardMaterial({map:ends,color,roughness:1,flatShading:true});
     return [end,end,face,face,face,face];
   });
   const highlight=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0xffe7ac,transparent:true,opacity:.95}));highlight.visible=false;scene.add(highlight);
@@ -91,7 +91,7 @@ export function createJenga(host, status) {
   function select(b){selected=b;highlight.visible=!!b&&!ended;if(b){highlight.position.copy(b.mesh.position);highlight.quaternion.copy(b.mesh.quaternion);}}
   function reset(){
     clearReading();for(const b of blocks)scene.remove(b.mesh);
-    const theme=id=>id<=12?'연애·썸':id<=24?'19금':id<=36?'친구·인간관계':id<=48?'가치관·인생':'밸런스 게임';const level=id=>[14,15,16,17,18,19,20,21,22,23].includes(id)?'high':[1,2,6,7,8,10,12,24,26,27,28,31,33,39,40,44,49,50].includes(id)?'mid':'low';const pool=questions.filter(q=>(!settings.themes.length||settings.themes.includes(theme(q.id))||settings.themes.includes('과거 연애')&&[1,6,7,8,10,21,23,27,50].includes(q.id))&&(settings.level==='all'||level(q.id)===settings.level));const eligible=[...(settings.games?games:[]),...pool];deck=shuffle(eligible);while(deck.length<36&&eligible.length)deck.push(...shuffle(eligible));deck=deck.slice(0,36);hunmin=false;missionPending=false;clearReading();
+    const theme=id=>[14,15,16,17,18,19,20,22].includes(id)?'19금':id<=13||[21,23,24,25,26,27,28,35,50].includes(id)?'연애·썸':'가치관·인생';const level=id=>[14,15,16,17,18,19,20,21,22,23].includes(id)?'high':[1,2,6,7,8,10,12,24,26,27,28,31,33,39,40,44,49,50].includes(id)?'mid':'low';const pool=questions.filter(q=>(!settings.themes.length||settings.themes.includes(theme(q.id))||settings.themes.includes('과거 연애')&&[1,6,7,8,10,21,23,27,50].includes(q.id))&&(settings.level==='all'||level(q.id)===settings.level));const eligible=[...(settings.games?games:[]),...pool];deck=shuffle(eligible);while(deck.length<36&&eligible.length)deck.push(...shuffle(eligible));deck=deck.slice(0,36);hunmin=false;missionPending=false;clearReading();
     blocks=[];makeWorld();player=Math.random()<.5?0:1;moves=0;top=ROWS;slot=0;ended=false;placement=null;drag=null;settling=0;select(null);age=0;unstable=0;
     az=targetAz=.65;elev=targetElev=.16;center=3.65;viewHeight=10.3;
     for(let l=0;l<ROWS;l++)for(let i=0;i<3;i++)addBlock(l,i);
