@@ -71,7 +71,7 @@ export function createJenga(host, status) {
     world=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0),allowSleep:true});
     world.broadphase=new CANNON.SAPBroadphase(world);world.solver.iterations=28;world.solver.tolerance=.001;
     Object.assign(world.defaultContactMaterial,{friction:.40,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5,frictionEquationStiffness:1e7,frictionEquationRelaxation:5});
-    woodPhysics=new CANNON.Material('wood');slidePhysics=new CANNON.Material('sliding');world.addContactMaterial(new CANNON.ContactMaterial(woodPhysics,slidePhysics,{friction:.055,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5}));
+    woodPhysics=new CANNON.Material('wood');slidePhysics=new CANNON.Material('sliding');world.addContactMaterial(new CANNON.ContactMaterial(woodPhysics,slidePhysics,{friction:.26,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5}));
     const ground=new CANNON.Body({mass:0,shape:new CANNON.Plane()});ground.quaternion.setFromEuler(-Math.PI/2,0,0);world.addBody(ground);
   }
   const location=(row,i)=>new THREE.Vector3(row%2?(i-1)*P:0,(row+.5)*STEP,row%2?0:(i-1)*P);
@@ -87,12 +87,12 @@ export function createJenga(host, status) {
     setBody(b,location(row,i),q);world.addBody(body);
     return b;
   }
-  function say(){status.textContent=ended?'Player '+(player+1)+' 패배 · '+moves+'개 성공':placement?'Player '+(player+1):settling?'Player '+(player+1):'Player '+(player+1)+' · '+moves+'개 성공';if(hunmin&&!ended)status.textContent+=' · 훈민정음 진행 중';}
+  function say(){status.textContent=ended?['나','도'][player]+' 패배 · '+moves+'개 성공':placement?['나','도'][player]:settling?['나','도'][player]:['나','도'][player]+' · '+moves+'개 성공';if(hunmin&&!ended)status.textContent+=' · 훈민정음 진행 중';}
   function select(b){selected=b;highlight.visible=!!b&&!ended;if(b){highlight.position.copy(b.mesh.position);highlight.quaternion.copy(b.mesh.quaternion);}}
   function reset(){
     clearReading();for(const b of blocks)scene.remove(b.mesh);
     deck=shuffle([...games,...shuffle(questions).slice(0,32)]);hunmin=false;missionPending=false;clearReading();
-    blocks=[];makeWorld();player=0;moves=0;top=ROWS;slot=0;ended=false;placement=null;drag=null;settling=0;select(null);age=0;unstable=0;
+    blocks=[];makeWorld();player=Math.random()<.5?0:1;moves=0;top=ROWS;slot=0;ended=false;placement=null;drag=null;settling=0;select(null);age=0;unstable=0;
     az=targetAz=.65;elev=targetElev=.16;center=3.65;viewHeight=10.3;
     for(let l=0;l<ROWS;l++)for(let i=0;i<3;i++)addBlock(l,i);
     // Give contacts a steady start before allowing any input.
@@ -164,7 +164,7 @@ export function createJenga(host, status) {
       d.moving=true;d.b.body.material=slidePhysics;d.b.body.type=CANNON.Body.KINEMATIC;d.b.body.updateMassProperties();d.b.body.wakeUp();
       for(const b of blocks)if(b.row>=d.b.row-1)b.body.wakeUp();
     }
-    d.goal=Math.max(-5.5,Math.min(5.5,along*(touch?2.8:1.45)));const scale=(camera.top-camera.bottom)/canvas.clientHeight;const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);d.side.copy(right.multiplyScalar(dx*scale).addScaledVector(up,-dy*scale));d.side.addScaledVector(d.axis,-d.side.dot(d.axis));if(d.side.length()>.065)d.side.setLength(.065);
+    const effort=along*(touch?2.8:1.45);const grip=.10+((d.b.row*7+d.b.i*3)%5)*.045;d.goal=Math.max(-5.5,Math.min(5.5,Math.sign(effort)*Math.max(0,Math.abs(effort)-grip)));const scale=(camera.top-camera.bottom)/canvas.clientHeight;const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);d.side.copy(right.multiplyScalar(dx*scale).addScaledVector(up,-dy*scale));d.side.addScaledVector(d.axis,-d.side.dot(d.axis));if(d.side.length()>.065)d.side.setLength(.065);
   }
   function release(){
     const d=drag;drag=null;
@@ -179,7 +179,7 @@ export function createJenga(host, status) {
     const b=d.b,body=b.body;
     const target=d.p.clone().addScaledVector(d.axis,d.goal).add(d.side);
     const delta=target.sub(new THREE.Vector3(body.position.x,body.position.y,body.position.z));if(d.released&&(delta.length()<.025||performance.now()>d.until)){release();return;}
-    const speed=(d.touch?8:3.8)+((b.row*7+b.i*3)%5)*.8;if(delta.length()>speed*dt)delta.setLength(speed*dt);body.velocity.set(delta.x/dt,delta.y/dt,delta.z/dt);body.angularVelocity.setZero();
+    const resistance=.48+((b.row*7+b.i*3)%5)*.12;const speed=(d.touch?5.5:4.2)*resistance;if(delta.length()>speed*dt)delta.setLength(speed*dt);body.velocity.set(delta.x/dt,delta.y/dt,delta.z/dt);body.angularVelocity.setZero();
     const nominal=location(b.row,b.i);
     const offset=new THREE.Vector3(body.position.x,body.position.y,body.position.z).sub(nominal);
     if(Math.abs(offset.dot(d.axis))>L+.12)beginPlacement(b);
