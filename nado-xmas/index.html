@@ -280,12 +280,13 @@ main,main *{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-colo
 const intro=document.getElementById('nadoIntro'),cap=document.getElementById('nadoCap'),video=document.getElementById('nadoCapVideo'),cover=document.getElementById('nadoCover'),prompt=document.getElementById('nadoPrompt');
 const previous=document.documentElement.style.overflow;document.documentElement.style.overflow='hidden';
 let started=false,closed=false;
-function hold(){if(closed)return;closed=true;video.pause();intro.className='closing';setTimeout(()=>{intro.remove();document.documentElement.style.setProperty('--deferred-xmas-bg','url("./christmas-bg.png?v=20261224b")');document.documentElement.style.setProperty('--deferred-book-bg','url("./file_0000000097f4920bb5e8b14738c3c64d.png")');document.documentElement.style.overflow=previous;window.dispatchEvent(new Event('resize'));window.scrollTo(0,0)},450)}
-function play(){if(started)return;started=true;video.muted=true;video.play().catch(()=>{started=false;intro.className='';});}
+function hold(){if(closed)return;closed=true;video.pause();intro.className='closing';video.removeAttribute('src');video.load();setTimeout(()=>{intro.remove();document.documentElement.style.setProperty('--deferred-xmas-bg','url("./christmas-bg.png?v=20261224b")');document.documentElement.style.setProperty('--deferred-book-bg','url("./file_0000000097f4920bb5e8b14738c3c64d.png")');document.documentElement.style.overflow=previous;window.dispatchEvent(new Event('resize'));window.scrollTo(0,0)},450)}
+let waiting=false;
+function play(){if(started||waiting)return;waiting=true;video.muted=true;const begin=()=>{if(!waiting||closed)return;waiting=false;started=true;video.play().catch(()=>{started=false;intro.className='';});};if(video.readyState>=4){begin();return;}video.addEventListener('canplaythrough',begin,{once:true});}
 cap.addEventListener('click',play);prompt.addEventListener('click',hold);
 video.addEventListener('playing',()=>{intro.className='playing'});
 video.addEventListener('ended',hold);
-video.addEventListener('error',()=>{started=false;intro.className=''});
+video.addEventListener('error',()=>{waiting=false;started=false;intro.className=''});
 })();</script><style>
 
 .xmas-top-menu {
