@@ -1240,7 +1240,7 @@ function drawArchiveCover(preview,title,url){
  const qr=window.DhTourQR(url),n=qr.getModuleCount(),scale=Math.max(2,Math.floor(225/(n+8))),side=(n+8)*scale;
  const c=document.createElement('canvas');c.width=1080;c.height=1440;const g=c.getContext('2d',{alpha:false});
  g.fillStyle='#f8f0e4';g.fillRect(0,0,1080,1440);g.save();g.translate(540,720);g.rotate(-Math.PI/4);const colors=['#a33339','#f8f0e4','#285b43','#f8f0e4'];for(let i=-70;i<70;i++){g.fillStyle=colors[(i%4+4)%4];g.fillRect(i*22,-1500,22,3000)}g.restore();g.fillStyle='#252525';g.fillRect(22,22,1036,1396);
- g.fillStyle='#f8f0e4';g.font='46px Galmuri11,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('X-MAS with 나도',540,125);
+ g.fillStyle='#f8f0e4';g.font='50px Galmuri11,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('X-MAS with 나도',540,145);
  
  const cx=846,left=Math.round(cx-side/2),top=1065;
  const art=document.getElementById('globeArt'),snow=document.getElementById('globeSnow'),rim=document.getElementById('globeRimPixel'),base=document.getElementById('globeBasePixel');
