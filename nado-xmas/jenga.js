@@ -70,7 +70,7 @@ export function createJenga(host, status) {
   function makeWorld(){
     world=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0),allowSleep:true});
     world.broadphase=new CANNON.SAPBroadphase(world);world.solver.iterations=40;world.solver.tolerance=.001;
-    Object.assign(world.defaultContactMaterial,{friction:.52,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5,frictionEquationStiffness:1e7,frictionEquationRelaxation:5});
+    Object.assign(world.defaultContactMaterial,{friction:.57,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5,frictionEquationStiffness:1e7,frictionEquationRelaxation:5});
     woodPhysics=new CANNON.Material('wood');slidePhysics=new CANNON.Material('sliding');world.addContactMaterial(new CANNON.ContactMaterial(woodPhysics,slidePhysics,{friction:.13,restitution:0,contactEquationStiffness:1e8,contactEquationRelaxation:5}));
     const ground=new CANNON.Body({mass:0,shape:new CANNON.Plane()});ground.quaternion.setFromEuler(-Math.PI/2,0,0);world.addBody(ground);
   }
@@ -81,7 +81,7 @@ export function createJenga(host, status) {
   }
   function addBlock(row,i){
     const mesh=new THREE.Mesh(geo,materials[(row*7+i*3)%materials.length]);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
-    const body=new CANNON.Body({mass:.45,material:woodPhysics,shape:new CANNON.Box(new CANNON.Vec3(L/2,H/2,W/2)),linearDamping:.38,angularDamping:.62,sleepSpeedLimit:.055,sleepTimeLimit:.7});
+    const body=new CANNON.Body({mass:.45,material:woodPhysics,shape:new CANNON.Box(new CANNON.Vec3(L/2,H/2,W/2)),linearDamping:.38,angularDamping:.67,sleepSpeedLimit:.055,sleepTimeLimit:.7});
     const thickness=1+Math.sin(row*17+i*29)*.003;mesh.scale.y=thickness;body.shapes[0].halfExtents.y=H*thickness/2;body.shapes[0].updateConvexPolyhedronRepresentation();body.shapes[0].updateBoundingSphereRadius();body.updateBoundingRadius();body.updateMassProperties();const b={body,mesh,row,i,mission:deck.pop()};mesh.userData.block=b;blocks.push(b);
     const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),row%2?Math.PI/2:0);
     setBody(b,location(row,i),q);world.addBody(body);
@@ -228,7 +228,7 @@ export function createJenga(host, status) {
       if((b.row>=1&&p.y<(b.row+.5)*STEP-.8)||Math.hypot(p.x,p.z)>3.5){falling=true;break;}
     }
     unstable=falling?unstable+dt:Math.max(0,unstable-dt*2);
-    if(unstable>.35){ended=true;missionPending=false;clearReading();release();select(null);say();}
+    if(unstable>.42){ended=true;missionPending=false;clearReading();release();select(null);say();}
   }
   function tick(now){
     if(!active)return;
