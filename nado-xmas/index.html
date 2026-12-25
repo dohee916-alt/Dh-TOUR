@@ -1237,14 +1237,20 @@ document.getElementById('filmThumbPick').onclick=chooseFilmThumbnail;
 filmPrivateCover.onclick=async()=>{try{if(!filmPrivateUrl)return;filmCoverBlob=await drawArchiveCover(await selectedCoverPreview(),'X-MAS with 나도',filmPrivateUrl);filmCoverTitle='X-MAS with 나도';filmDownloadCover(filmCoverBlob,filmCoverTitle)}catch(e){alert(e.message)}};
 function drawArchiveCover(preview,title,url){
  if(typeof window.DhTourQR!=='function')throw Error('QR 코드 생성기를 불러오지 못했어요.');
- const qr=window.DhTourQR(url),n=qr.getModuleCount(),scale=Math.max(3,Math.floor(350/(n+8))),side=(n+8)*scale;
+ const qr=window.DhTourQR(url),n=qr.getModuleCount(),scale=Math.max(2,Math.floor(285/(n+8))),side=(n+8)*scale;
  const c=document.createElement('canvas');c.width=1080;c.height=1440;const g=c.getContext('2d',{alpha:false});
  g.fillStyle='#f8f0e4';g.fillRect(0,0,1080,1440);g.save();g.translate(540,720);g.rotate(-Math.PI/4);const colors=['#a33339','#f8f0e4','#285b43','#f8f0e4'];for(let i=-70;i<70;i++){g.fillStyle=colors[(i%4+4)%4];g.fillRect(i*22,-1500,22,3000)}g.restore();g.fillStyle='#252525';g.fillRect(22,22,1036,1396);
  g.fillStyle='#f8f0e4';g.font='46px Galmuri11,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('X-MAS with 나도',540,100);
  const w=960,h=Math.round(w*preview.height/preview.width);g.drawImage(preview,60,166,w,h);
- const left=Math.round((1080-side)/2),top=1005;g.strokeStyle='#b52e38';g.lineWidth=12;g.lineJoin='round';g.strokeRect(left-10,top-10,side+20,side+20);g.beginPath();g.moveTo(540,top-12);g.bezierCurveTo(435,top-35,425,top-110,480,top-85);g.bezierCurveTo(510,top-75,530,top-42,540,top-12);g.bezierCurveTo(550,top-42,570,top-75,600,top-85);g.bezierCurveTo(655,top-110,645,top-35,540,top-12);g.stroke();
+ const left=Math.round((1080-side)/2),top=1000;const red='#96343e',gold='#e5bd78';
+ g.fillStyle=red;g.beginPath();g.roundRect(left-9,top-9,side+18,side+18,5);g.fill();
+ g.fillStyle='#b74a50';g.fillRect(left-13,top-14,side+26,14);
+ g.strokeStyle=gold;g.lineWidth=2;g.strokeRect(left-6,top-6,side+12,side+12);
+ g.save();g.translate(540,top-15);g.fillStyle=red;g.strokeStyle=gold;g.lineWidth=2.5;
+ for(const sign of [-1,1]){g.beginPath();g.moveTo(0,0);g.bezierCurveTo(sign*32,-65,sign*104,-79,sign*96,-39);g.bezierCurveTo(sign*91,-13,sign*31,-4,0,0);g.fill();g.stroke();g.beginPath();g.moveTo(sign*5,-2);g.quadraticCurveTo(sign*38,-10,sign*70,-38);g.stroke();}
+ g.fillStyle='#c65b5c';g.beginPath();g.roundRect(-12,-13,24,18,5);g.fill();g.stroke();g.restore();
  g.fillStyle='#fff';g.fillRect(left,top,side,side);g.fillStyle='#111';for(let r=0;r<n;r++)for(let col=0;col<n;col++)if(qr.isDark(r,col))g.fillRect(left+(col+4)*scale,top+(r+4)*scale,scale,scale);
- g.fillStyle='#ded3c3';g.font='25px Galmuri11,sans-serif';g.fillText('QR을 길게 눌러 필름 보기',540,1376);
+ g.fillStyle='#ded3c3';g.font='25px Galmuri11,sans-serif';g.fillText('QR을 길게 눌러 필름 보기',540,1358);
  return new Promise((resolve,reject)=>c.toBlob(blob=>blob?resolve(blob):reject(Error('표지 이미지를 만들지 못했어요.')),'image/png'));
 }
 filmPrivateButton.addEventListener('click',async()=>{
