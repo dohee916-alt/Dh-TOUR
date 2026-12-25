@@ -282,7 +282,7 @@ const previous=document.documentElement.style.overflow;document.documentElement.
 let started=false,closed=false;
 function hold(){if(closed)return;closed=true;video.pause();intro.className='closing';video.removeAttribute('src');video.load();setTimeout(()=>{intro.remove();document.documentElement.style.setProperty('--deferred-xmas-bg','url("./christmas-bg.png?v=20261224b")');document.documentElement.style.setProperty('--deferred-book-bg','url("./file_0000000097f4920bb5e8b14738c3c64d.png")');document.documentElement.style.overflow=previous;window.dispatchEvent(new Event('resize'));window.scrollTo(0,0)},450)}
 let waiting=false;
-function play(){if(started||closed)return;started=true;video.muted=true;const timeout=setTimeout(()=>{if(!closed&&video.paused)hold()},5000);video.addEventListener('playing',()=>clearTimeout(timeout),{once:true});video.play().catch(()=>{clearTimeout(timeout);hold()});}
+function play(){if(started||closed||waiting)return;waiting=true;video.muted=true;const begin=()=>{if(closed||started)return;waiting=false;started=true;video.play().catch(()=>hold())};if(video.readyState>=4){begin();return}video.addEventListener('canplaythrough',begin,{once:true});setTimeout(begin,4500)}
 cap.addEventListener('click',play);prompt.addEventListener('click',hold);
 video.addEventListener('playing',()=>{intro.className='playing'});
 video.addEventListener('ended',hold);
